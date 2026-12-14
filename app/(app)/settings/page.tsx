@@ -20,6 +20,8 @@ export default function Settings() {
   const [cf, setCf] = useState<string>('');
   const fileRef = useRef<HTMLInputElement>(null);
   const bakRef = useRef<HTMLInputElement>(null);
+  const [size, setSize] = useState(() => { try { return localStorage.getItem('ps_size') || '17'; } catch { return '17'; } });
+  const pickSize = (z: string) => { setSize(z); try { localStorage.setItem('ps_size', z); } catch { /* */ } document.documentElement.style.fontSize = z + 'px'; };
   const [newItem, setNewItem] = useState<Record<string, string>>({});
 
   const save = async () => { if (await act(() => api('settings.save', f), 'បានរក្សាទុក')) { setV(null); reload(); } };
@@ -64,13 +66,26 @@ export default function Settings() {
           <Field label="ពិន័យយឺត (%)"><NumInput value={f.penalty_pct || ''} onChange={(x) => u('penalty_pct', x)} /></Field>
           <Field label="ពាក្យខាងក្រោមវិក្កយបត្រ" className="col-span-2"><textarea className="inp" rows={2} value={f.inv_footer || ''} onChange={(e) => u('inv_footer', e.target.value)} /></Field>
           <div className="col-span-2 flex items-center gap-3">
-            {f.logo ? <img src={f.logo} alt="" className="h-16 w-16 rounded border object-contain" /> : <div className="flex h-16 w-16 items-center justify-center rounded border text-xs text-slate-400">គ្មានឡូហ្គោ</div>}
+            {f.logo ? <img src={f.logo} alt="" className="h-16 w-16 rounded border object-contain" /> : <div className="flex h-16 w-16 items-center justify-center rounded border text-sm text-slate-400">គ្មានឡូហ្គោ</div>}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => logo(e.target.files?.[0])} />
             <button className="btn btn-blue" onClick={() => fileRef.current?.click()}>ជ្រើសឡូហ្គោ</button>
             {f.logo ? <button className="btn btn-light" onClick={() => u('logo', '')}>លុប</button> : null}
           </div>
         </div>
         <div className="space-y-3">
+          <div className="card">
+            <div className="mb-2 font-semibold text-brand-dark">ម៉ូតអក្សរ និងទំហំអក្សរ</div>
+            <div className="mb-2 flex flex-wrap gap-2">
+              {[['15', 'តូច'], ['17', 'កណ្ដាល'], ['19', 'ធំ'], ['21', 'ធំខ្លាំង']].map(([z, l]) => (
+                <button key={z} onClick={() => pickSize(z)} className={`rounded-lg px-4 py-1.5 ${size === z ? 'bg-brand text-white' : 'border bg-white hover:bg-slate-50'}`}>{l}</button>
+              ))}
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-3">
+              <div className="font-moul text-base">ហាងលក់ទូរស័ព្ទ ខេមធិច — ក្បាលអក្សរ Moul</div>
+              <div>អក្សរខ្មែរ Noto Sans Khmer៖ កខគឃងចឆជឈញ ០១២៣៤៥៦៧៨៩ — ជើងអក្សរ ក្រុង ស្រ្តី ខ្ញុំ ប្រព័ន្ធ</div>
+              <div className="font-bold">អក្សរដិត៖ វិក្កយបត្រលក់ $1,234.50 · Invoice SO-00001</div>
+            </div>
+          </div>
           <div className="card">
             <div className="mb-2 font-semibold text-brand-dark">ពាក្យសម្ងាត់ PIN (ជម្រើស)</div>
             <div className="grid grid-cols-2 gap-2">
@@ -85,8 +100,14 @@ export default function Settings() {
               <button className="btn btn-blue" onClick={backup}>⬇ បម្រុងទុក (JSON)</button>
               <input ref={bakRef} type="file" accept=".json" hidden onChange={(e) => restore(e.target.files?.[0])} />
               <button className="btn btn-green" onClick={() => bakRef.current?.click()}>⬆ ស្ដារពីឯកសារ</button>
-              <button className="btn btn-light" onClick={() => setCf('sample')}>បញ្ចូលទិន្នន័យគំរូ</button>
-              <button className="btn btn-red" onClick={() => setCf('reset')}>លុបទិន្នន័យទាំងអស់</button>
+            </div>
+            <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              <div className="mb-2 font-medium">ទិន្នន័យគម្រូ (ស្ដុក ទិញលក់ ចំណូលចំណាយ បង់រំលោះ ជំពាក់ អតិថិជន ជួសជុល)</div>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-green" onClick={() => setCf('sample')}>⬇ ទាញទិន្នន័យគម្រូ</button>
+                <button className="btn btn-red" onClick={() => setCf('reset')}>🗑 លុបទិន្នន័យគម្រូ / លុបទាំងអស់</button>
+              </div>
+              <div className="mt-2">ចំណាំ៖ ទាំងពីរប៊ូតុងនឹងជំនួស/លុបទិន្នន័យទាំងអស់ក្នុងប្រព័ន្ធ។ សូមបម្រុងទុកជាមុនបើមានទិន្នន័យពិត។</div>
             </div>
           </div>
         </div>
@@ -110,7 +131,7 @@ export default function Settings() {
           </div>
         ))}
       </div>
-      {cf ? <Confirm text={cf === 'reset' ? 'លុបទិន្នន័យទាំងអស់ (សូមបម្រុងទុកជាមុន)? មិនអាចត្រឡប់វិញបានទេ!' : 'បញ្ចូលទិន្នន័យគំរូ? (ប្រើបានតែពេលទិន្នន័យទទេ)'} onNo={() => setCf('')} onYes={async () => {
+      {cf ? <Confirm text={cf === 'reset' ? 'លុបទិន្នន័យគម្រូ / ទិន្នន័យទាំងអស់ក្នុងប្រព័ន្ធ? មិនអាចត្រឡប់វិញបានទេ!' : 'ទាញទិន្នន័យគម្រូ? ទិន្នន័យដែលមានស្រាប់នឹងត្រូវជំនួស!'} onNo={() => setCf('')} onYes={async () => {
         const c = cf; setCf('');
         if (await act(() => api(c === 'reset' ? 'data.reset' : 'data.sample', {}), 'រួចរាល់')) { reload(); reloadLists(); router.refresh(); }
       }} /> : null}

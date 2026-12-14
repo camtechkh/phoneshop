@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useData } from '@/lib/client';
@@ -25,7 +26,7 @@ export default function Contracts() {
       <FilterBar f={f} set={set} searchPh="លេខកិច្ចសន្យា ឈ្មោះ ទូរស័ព្ទ IMEI...">
         <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['កំពុងបង់', 'យឺត', 'បញ្ចប់']} /></div>
       </FilterBar>
-      <DataTable title="កិច្ចសន្យាបង់រំលោះ" sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.code)} cols={[
+      <DataTable bulk={{ key: (r: any) => r.code, run: (rs: any[]) => bulkDelete(rs, 'contracts.delete', (r: any) => ({ code: r.code }), reload) }} title="កិច្ចសន្យាបង់រំលោះ" sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.code)} cols={[
         { key: 'code', label: 'លេខកិច្ចសន្យា' }, { key: 'date', label: 'ថ្ងៃចុះកិច្ចសន្យា', render: (r) => fd(r.date), text: (r) => fd(r.date) },
         { key: 'customer', label: 'អតិថិជន' }, { key: 'phone', label: 'ទូរស័ព្ទ' }, { key: 'product_name', label: 'ទំនិញ' }, { key: 'imei', label: 'IMEI' },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => money(r.price), text: (r) => r.price },

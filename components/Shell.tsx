@@ -37,6 +37,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const { data: lists, reload: reloadLists } = useData<Record<string, string[]>>('lists.get', {});
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [side, setSide] = useState(false);
+  useEffect(() => { try { const z = localStorage.getItem('ps_size'); if (z) document.documentElement.style.fontSize = z + 'px'; } catch { /* */ } }, []);
   const [now, setNow] = useState('');
   useEffect(() => {
     const t = () => setNow(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Phnom_Penh', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(',', ''));
@@ -62,13 +63,13 @@ export default function Shell({ children }: { children: ReactNode }) {
             {NAV.map((n) => (
               <div key={n.g} className="mb-1">
                 <button onClick={() => setOpen((o) => ({ ...o, [n.g]: !o[n.g] }))} className="flex w-full items-center justify-between rounded-lg px-3 py-2 font-medium hover:bg-white/10">
-                  <span>{n.icon} {n.g}</span><span className="text-xs opacity-70">{open[n.g] ? '▼' : '►'}</span>
+                  <span>{n.icon} {n.g}</span><span className="text-sm opacity-70">{open[n.g] ? '▼' : '►'}</span>
                 </button>
                 {open[n.g] ? (
                   <div className="ml-3 border-l border-white/15 pl-2">
                     {n.items.map((i) => (
                       <Link key={i.href} href={i.href} className={`my-0.5 flex items-center gap-2 rounded-lg px-3 py-1.5 ${active(i.href) ? 'bg-sky-500 text-white' : 'text-white/90 hover:bg-white/10'}`}>
-                        <span className="w-4 text-center text-xs">{i.icon}</span>{i.label}
+                        <span className="w-4 text-center text-sm">{i.icon}</span>{i.label}
                       </Link>
                     ))}
                   </div>
@@ -84,7 +85,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <button className="rounded px-2 py-0.5 text-xl lg:hidden" onClick={() => setSide(true)} aria-label="menu">☰</button>
               <div className="font-moul text-sm sm:text-base">{s?.shop_name || ''}</div>
             </div>
-            <div className="text-xs tabular-nums sm:text-sm">{now}</div>
+            <div className="text-sm tabular-nums sm:text-sm">{now}</div>
           </header>
           <main className="p-3 sm:p-4">{children}</main>
         </div>

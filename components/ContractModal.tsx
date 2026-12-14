@@ -30,9 +30,9 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
         <div><span className="text-slate-500">តម្លៃលក់៖</span> {money(c.price)}</div><div><span className="text-slate-500">ប្រាក់កក់៖</span> {money(c.down)}</div><div><span className="text-slate-500">ការប្រាក់៖</span> {c.rate_pct}% × {c.months} ខែ</div>
       </div>
       <div className="mb-3 grid grid-cols-3 gap-3 text-center">
-        <div className="rounded-lg bg-slate-50 p-2"><div className="text-xs text-slate-500">សរុបត្រូវបង់</div><b>{money(c.total)}</b></div>
-        <div className="rounded-lg bg-emerald-50 p-2"><div className="text-xs text-slate-500">បានបង់</div><b className="text-emerald-700">{money(c.paid)}</b></div>
-        <div className="rounded-lg bg-rose-50 p-2"><div className="text-xs text-slate-500">នៅខ្វះ</div><b className="text-rose-700">{money(c.remain)}</b> <Badge text={c.status} /></div>
+        <div className="rounded-lg bg-slate-50 p-2"><div className="text-sm text-slate-500">សរុបត្រូវបង់</div><b>{money(c.total)}</b></div>
+        <div className="rounded-lg bg-emerald-50 p-2"><div className="text-sm text-slate-500">បានបង់</div><b className="text-emerald-700">{money(c.paid)}</b></div>
+        <div className="rounded-lg bg-rose-50 p-2"><div className="text-sm text-slate-500">នៅខ្វះ</div><b className="text-rose-700">{money(c.remain)}</b> <Badge text={c.status} /></div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px]">

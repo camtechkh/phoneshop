@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
@@ -33,12 +34,12 @@ export default function FinPage({ kind }: { kind: 'income' | 'expense' }) {
       <FilterBar f={f} set={set}>
         <div className="w-44"><Select value={cat} onChange={setCat} placeholder="គ្រប់ប្រភេទ" options={cats} /></div>
       </FilterBar>
-      <DataTable title={inc ? 'តារាងចំណូល' : 'តារាងចំណាយ'} sub={periodLabel(f)} rows={rows} loading={loading} rowClass={(r) => (r.source !== 'manual' ? 'bg-slate-50' : '')}
+      <DataTable bulk={{ key: (r: any) => r.id, run: (rs: any[]) => bulkDelete(rs, `${kind}.delete`, (r: any) => ({ id: r.id }), reload), can: (r: any) => r.source === 'manual' }} title={inc ? 'តារាងចំណូល' : 'តារាងចំណាយ'} sub={periodLabel(f)} rows={rows} loading={loading} rowClass={(r) => (r.source !== 'manual' ? 'bg-slate-50' : '')}
         onRowClick={(r) => r.source === 'manual' && setEd({ ...r, date: String(r.date).slice(0, 10), amount: String(r.amount) })} cols={[
           { key: 'date', label: 'កាលបរិច្ឆេទ', render: (r) => fd(r.date), text: (r) => fd(r.date) }, { key: 'category', label: 'ប្រភេទ' }, { key: 'description', label: 'ពិពណ៌នា' },
           { key: 'ref', label: 'យោង' }, { key: 'method', label: 'វិធីទូទាត់' }, { key: 'source', label: 'ប្រភព', render: (r) => SRC[r.source] || r.source, text: (r) => SRC[r.source] || r.source },
           { key: 'amount', label: 'ចំនួន ($)', align: 'r', sum: true, render: (r) => money(r.amount), text: (r) => r.amount, fmt: (n) => money(n) },
-        ]} actions={(r) => r.source === 'manual' ? <div className="flex gap-1"><button className="btn btn-blue !py-0.5" onClick={() => setEd({ ...r, date: String(r.date).slice(0, 10), amount: String(r.amount) })}>កែ</button><button className="btn btn-red !py-0.5" onClick={() => setDel(r)}>លុប</button></div> : <span className="text-xs text-slate-400">ស្វ័យប្រវត្តិ</span>} />
+        ]} actions={(r) => r.source === 'manual' ? <div className="flex gap-1"><button className="btn btn-blue !py-0.5" onClick={() => setEd({ ...r, date: String(r.date).slice(0, 10), amount: String(r.amount) })}>កែ</button><button className="btn btn-red !py-0.5" onClick={() => setDel(r)}>លុប</button></div> : <span className="text-sm text-slate-400">ស្វ័យប្រវត្តិ</span>} />
       {ed ? (
         <Modal title={ed.id ? 'កែកំណត់ត្រា' : inc ? 'ចំណូលថ្មី' : 'ចំណាយថ្មី'} onClose={() => setEd(null)} footer={<><button className="btn btn-light" onClick={() => setEd(null)}>បោះបង់</button><button className="btn btn-green" onClick={async () => { if (await act(() => api(`${kind}.save`, { ...ed, amount: Number(ed.amount) }), 'បានរក្សាទុក')) { setEd(null); reload(); } }}>រក្សាទុក</button></>}>
           <div className="grid grid-cols-2 gap-3">

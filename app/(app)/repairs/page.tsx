@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
@@ -37,7 +38,7 @@ export default function Repairs() {
       <FilterBar f={f} set={set} searchPh="លេខ ឈ្មោះ ទូរស័ព្ទ ឧបករណ៍...">
         <div className="w-44"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={lists.repair_status || []} /></div>
       </FilterBar>
-      <DataTable title="ជួសជុលទូរស័ព្ទ" sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setEd({ ...r, isNew: false, labor: String(r.labor), paid: String(r.paid), date_out: r.date_out || '' })} cols={[
+      <DataTable bulk={{ key: (r: any) => r.code, run: (rs: any[]) => bulkDelete(rs, 'repairs.delete', (r: any) => ({ code: r.code }), reload) }} title="ជួសជុលទូរស័ព្ទ" sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setEd({ ...r, isNew: false, labor: String(r.labor), paid: String(r.paid), date_out: r.date_out || '' })} cols={[
         { key: 'code', label: 'លេខ' }, { key: 'date', label: 'ថ្ងៃទទួល', render: (r) => fd(r.date), text: (r) => fd(r.date) }, { key: 'customer', label: 'អតិថិជន' }, { key: 'phone', label: 'ទូរស័ព្ទ' },
         { key: 'device', label: 'ឧបករណ៍' }, { key: 'issue', label: 'បញ្ហា' },
         { key: 'labor', label: 'ថ្លៃជួស', align: 'r', sum: true, render: (r) => money(r.labor), text: (r) => r.labor, fmt: (n) => money(n) },

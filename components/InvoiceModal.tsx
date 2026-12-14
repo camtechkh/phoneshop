@@ -38,7 +38,7 @@ export default function InvoiceModal({ no, onClose, onChange }: { no: string; on
           <tbody>
             {inv.lines.map((l: any) => (
               <tr key={l.id}>
-                <td className="td">{l.name}{l.imeis ? <div className="text-xs text-slate-500">IMEI: {l.imeis.split(',').join(', ')}</div> : null}</td>
+                <td className="td">{l.name}{l.imeis ? <div className="text-sm text-slate-500">IMEI: {l.imeis.split(',').join(', ')}</div> : null}</td>
                 <td className="td text-right">{num(l.qty)} {l.unit}</td><td className="td text-right">{money(l.price)}</td>
                 <td className="td text-right">{l.free ? 'Free' : l.discount ? l.discount + '%' : ''}</td><td className="td text-right">{money(l.amount)}</td>
               </tr>
@@ -53,15 +53,15 @@ export default function InvoiceModal({ no, onClose, onChange }: { no: string; on
           {inv.payments.map((p: any) => (
             <div key={p.id} className="flex items-center justify-between text-sm">
               <span>{fd(p.date)} · {money(p.amount)}{p.amount_khr ? ` + ${riel(p.amount_khr)}` : ''} {p.method} <span className="text-slate-400">{p.note}</span></span>
-              <button className="text-xs text-rose-600" onClick={async () => { if (confirm('លុបការបង់នេះ?')) { await act(() => api('payments.delete', { id: p.id })); refresh(); } }}>លុប</button>
+              <button className="text-sm text-rose-600" onClick={async () => { if (confirm('លុបការបង់នេះ?')) { await act(() => api('payments.delete', { id: p.id })); refresh(); } }}>លុប</button>
             </div>
           ))}
         </div>
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-right">
-          <div>សរុប៖ <b>{money(inv.total)}</b> <span className="text-xs text-slate-500">({riel(inv.total * inv.rate)})</span></div>
+          <div>សរុប៖ <b>{money(inv.total)}</b> <span className="text-sm text-slate-500">({riel(inv.total * inv.rate)})</span></div>
           <div>បានបង់៖ <b className="text-emerald-700">{money(inv.paid)}</b></div>
           <div>នៅជំពាក់៖ <b className="text-rose-700">{money(inv.due)}</b> <Badge text={inv.status} /></div>
-          {sale ? <div className="text-xs text-slate-500">ចំណេញ៖ {money(inv.profit)}</div> : null}
+          {sale ? <div className="text-sm text-slate-500">ចំណេញ៖ {money(inv.profit)}</div> : null}
         </div>
       </div>
       {pay ? (

@@ -98,7 +98,7 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
                   {found.map((p) => (
                     <button key={p.code} onClick={() => add(p)} className="flex w-full items-center justify-between border-b px-3 py-1.5 text-left text-sm hover:bg-sky-50">
                       <span><b>{p.code}</b> {p.name}</span>
-                      <span className="text-xs text-slate-500">{sale ? money(wholesale && p.wholesale > 0 ? p.wholesale : p.price) : money(p.cost)} · ស្ដុក {num(p.stock)}</span>
+                      <span className="text-sm text-slate-500">{sale ? money(wholesale && p.wholesale > 0 ? p.wholesale : p.price) : money(p.cost)} · ស្ដុក {num(p.stock)}</span>
                     </button>
                   ))}
                 </div>
@@ -115,8 +115,8 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
                 {lines.map((l, i) => (
                   <tr key={l.code + i} className="align-top">
                     <td className="td">
-                      <div className="font-medium">{l.name} <span className="text-xs text-slate-400">{l.code}</span></div>
-                      {sale && !l.track && l.stock < (Number(l.qty) || 0) ? <div className="text-xs text-rose-600">⚠ ស្ដុកមាន {num(l.stock)}</div> : null}
+                      <div className="font-medium">{l.name} <span className="text-sm text-slate-400">{l.code}</span></div>
+                      {sale && !l.track && l.stock < (Number(l.qty) || 0) ? <div className="text-sm text-rose-600">⚠ ស្ដុកមាន {num(l.stock)}</div> : null}
                       {l.track && sale ? (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           <button className="btn btn-blue !py-0.5" onClick={() => openPick(i)}>ជ្រើស IMEI ({l.imeis.length})</button>
@@ -124,7 +124,7 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
                         </div>
                       ) : null}
                       {l.track && !sale ? (
-                        <textarea className="inp mt-1 !text-xs" rows={2} placeholder="IMEI / Serial (មួយបន្ទាត់ម្នាក់ ឬ ចន្លោះគ្នា)" value={l.imeiText} onChange={(e) => setImeiText(i, e.target.value)} />
+                        <textarea className="inp mt-1 !text-sm" rows={2} placeholder="IMEI / Serial (មួយបន្ទាត់ម្នាក់ ឬ ចន្លោះគ្នា)" value={l.imeiText} onChange={(e) => setImeiText(i, e.target.value)} />
                       ) : null}
                     </td>
                     <td className="td"><NumInput value={l.qty} min={0} onChange={(v) => !l.track && upd(i, { qty: v })} className={l.track ? 'bg-slate-100' : ''} /></td>

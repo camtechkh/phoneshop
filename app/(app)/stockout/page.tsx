@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter, periodLabel } from '@/components/ui';
@@ -22,7 +23,7 @@ export default function StockOut() {
         <button className="btn btn-green" onClick={() => setEdit({ date: todayStr(), type: lists.so_type?.[2] || 'ផ្សេងៗ', code: '', qty: '1', ref: '', staff: '', note: '' })}>＋ កាត់ស្ដុក</button>
       </PageHead>
       <FilterBar f={f} set={set} />
-      <DataTable title="កាត់ស្ដុក" sub={periodLabel(f)} rows={rows} loading={loading} landscape cols={[
+      <DataTable bulk={{ key: (r: any) => r.id, run: (rs: any[]) => bulkDelete(rs, 'stockout.delete', (r: any) => ({ id: r.id }), reload) }} title="កាត់ស្ដុក" sub={periodLabel(f)} rows={rows} loading={loading} landscape cols={[
         { key: 'date', label: 'ថ្ងៃ', render: (r) => fd(r.date), text: (r) => fd(r.date) }, { key: 'type', label: 'ប្រភេទ' }, { key: 'ref', label: 'យោង' }, { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះទំនិញ' },
         { key: 'qty', label: 'ចំនួន', align: 'r', sum: true, render: (r) => num(r.qty), text: (r) => r.qty, fmt: (n) => num(n) },
         { key: 'cost', label: 'ថ្លៃដើម/ឯកតា', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },

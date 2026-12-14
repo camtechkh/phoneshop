@@ -8,7 +8,7 @@ export function PageHead({ title, icon, children, sub }: { title: string; icon?:
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
       <div>
         <h1 className="text-xl font-bold text-brand-dark">{icon ? <span className="mr-1.5">{icon}</span> : null}{title}</h1>
-        {sub ? <div className="text-xs text-slate-500">{sub}</div> : null}
+        {sub ? <div className="text-sm text-slate-500">{sub}</div> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -76,9 +76,9 @@ export function Stat({ label, value, sub, tone = 'blue', onClick }: { label: str
   const t = { blue: 'from-sky-500 to-blue-700', green: 'from-emerald-500 to-emerald-700', red: 'from-rose-500 to-rose-700', orange: 'from-amber-400 to-orange-600', purple: 'from-violet-500 to-purple-700', teal: 'from-teal-400 to-cyan-700' }[tone];
   return (
     <div onClick={onClick} className={`rounded-xl bg-gradient-to-br ${t} p-3.5 text-white shadow ${onClick ? 'cursor-pointer hover:brightness-105' : ''}`}>
-      <div className="text-xs opacity-90">{label}</div>
+      <div className="text-sm opacity-90">{label}</div>
       <div className="text-2xl font-bold leading-tight">{value}</div>
-      {sub ? <div className="text-xs opacity-90">{sub}</div> : null}
+      {sub ? <div className="text-sm opacity-90">{sub}</div> : null}
     </div>
   );
 }

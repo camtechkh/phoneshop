@@ -49,7 +49,7 @@ export default function Dashboard() {
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <div className="mb-1 flex items-center justify-between"><div className="font-semibold">ការលក់ / ទិញ ១២ ខែចុងក្រោយ</div>
-            <div className="flex gap-3 text-xs"><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#1d4f7a]" />លក់</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#0ea5b7]" />ទិញ</span></div></div>
+            <div className="flex gap-3 text-sm"><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#1d4f7a]" />លក់</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#0ea5b7]" />ទិញ</span></div></div>
           <Bars data={d.months} />
         </div>
         <div className="card">
@@ -63,7 +63,7 @@ export default function Dashboard() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card">
-          <div className="mb-2 flex justify-between font-semibold"><span>ការលក់ថ្មីៗ</span><Link href="/sales" className="text-xs text-brand">មើលទាំងអស់ ›</Link></div>
+          <div className="mb-2 flex justify-between font-semibold"><span>ការលក់ថ្មីៗ</span><Link href="/sales" className="text-sm text-brand">មើលទាំងអស់ ›</Link></div>
           {d.recent.map((r: any) => (
             <div key={r.inv_no} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-sm">
               <span><b>{r.inv_no}</b> <span className="text-slate-500">{r.party}</span></span><span className="flex items-center gap-2">{money(r.total)} <Badge text={r.status} /></span>
@@ -71,7 +71,7 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="card">
-          <div className="mb-2 flex justify-between font-semibold"><span>ត្រូវបង់ថ្ងៃនេះ</span><Link href="/collect" className="text-xs text-brand">តាមទារ ›</Link></div>
+          <div className="mb-2 flex justify-between font-semibold"><span>ត្រូវបង់ថ្ងៃនេះ</span><Link href="/collect" className="text-sm text-brand">តាមទារ ›</Link></div>
           {d.due_list.length ? d.due_list.map((r: any) => (
             <div key={r.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-sm">
               <span>{r.customer} <span className="text-slate-500">{r.phone}</span></span><span>{money(r.left)}</span>
@@ -79,7 +79,7 @@ export default function Dashboard() {
           )) : <div className="py-6 text-center text-slate-400">គ្មានអ្នកត្រូវបង់ថ្ងៃនេះ</div>}
         </div>
         <div className="card">
-          <div className="mb-2 flex justify-between font-semibold"><span>ស្ដុកជិតអស់ / អស់</span><Link href="/stock" className="text-xs text-brand">មើលស្ដុក ›</Link></div>
+          <div className="mb-2 flex justify-between font-semibold"><span>ស្ដុកជិតអស់ / អស់</span><Link href="/stock" className="text-sm text-brand">មើលស្ដុក ›</Link></div>
           {d.low_list.length ? d.low_list.map((p: any) => (
             <div key={p.code} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-sm">
               <span>{p.name}</span><span className="flex items-center gap-2">{num(p.stock)} <Badge text={p.status} /></span>

@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter } from '@/components/ui';
@@ -19,7 +20,7 @@ export default function Staff() {
     <div>
       <PageHead title="បុគ្គលិក" icon="🧑"><button className="btn btn-green" onClick={() => setEdit({ name: '', role: lists.position?.[0] || '', phone: '', start_date: '', salary: '', status: 'កំពុងធ្វើការ', note: '' })}>＋ បន្ថែមបុគ្គលិក</button></PageHead>
       <FilterBar f={f} set={set} periods={[]} />
-      <DataTable title="បញ្ជីបុគ្គលិក" rows={rows} loading={loading} cols={[
+      <DataTable bulk={{ key: (r: any) => r.id, run: (rs: any[]) => bulkDelete(rs, 'staff.delete', (r: any) => ({ id: r.id }), reload) }} title="បញ្ជីបុគ្គលិក" rows={rows} loading={loading} cols={[
         { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះបុគ្គលិក' }, { key: 'role', label: 'តួនាទី' }, { key: 'phone', label: 'ទូរស័ព្ទ' },
         { key: 'start_date', label: 'ថ្ងៃចូលធ្វើការ', render: (r) => fd(r.start_date), text: (r) => fd(r.start_date) },
         { key: 'salary', label: 'ប្រាក់ខែ', align: 'r', sum: true, render: (r) => money(r.salary), text: (r) => r.salary, fmt: (n) => money(n) },

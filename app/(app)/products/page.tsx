@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter } from '@/components/ui';
@@ -28,7 +29,7 @@ export default function Products() {
       <FilterBar f={f} set={set} periods={[]} searchPh="កូដ ឈ្មោះ ម៉ាក ម៉ូដែល...">
         <div className="w-44"><Select value={cat} onChange={setCat} placeholder="ប្រភេទទាំងអស់" options={lists.category || []} /></div>
       </FilterBar>
-      <DataTable title="បញ្ជីមុខទំនិញ" rows={rows} loading={loading} landscape cols={[
+      <DataTable bulk={{ key: (r: any) => r.code, run: (rs: any[]) => bulkDelete(rs, 'products.delete', (r: any) => ({ code: r.code }), reload) }} title="បញ្ជីមុខទំនិញ" rows={rows} loading={loading} landscape cols={[
         { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' },
         { key: 'unit', label: 'ខ្នាត' }, { key: 'cost', label: 'តម្លៃដើម', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => money(r.price), text: (r) => r.price },

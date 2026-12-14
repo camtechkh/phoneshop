@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { useData } from '@/lib/client';
 import { Badge, FilterBar, PageHead, Select, Stat, useFilter } from '@/components/ui';
@@ -26,7 +27,7 @@ export default function Debts() {
         <div className="w-40"><Select value={type} onChange={setType} placeholder="ទិញ + លក់" options={[{ v: 'sale', l: 'លក់ (អតិថិជន)' }, { v: 'buy', l: 'ទិញ (អ្នកផ្គត់ផ្គង់)' }]} /></div>
         <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['បង់ខ្វះ', 'មិនទាន់បង់']} /></div>
       </FilterBar>
-      <DataTable title="តារាងជំពាក់" rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.inv_no)} cols={[
+      <DataTable bulk={{ key: (r: any) => r.inv_no, run: (rs: any[]) => bulkDelete(rs, 'invoice.delete', (r: any) => ({ inv_no: r.inv_no }), reload) }} title="តារាងជំពាក់" rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.inv_no)} cols={[
         { key: 'type', label: 'ប្រភេទ', render: (r) => (r.type === 'sale' ? 'លក់' : 'ទិញ'), text: (r) => (r.type === 'sale' ? 'លក់' : 'ទិញ') },
         { key: 'inv_no', label: 'លេខវិក្កយបត្រ' }, { key: 'date', label: 'កាលបរិច្ឆេទ', render: (r) => fd(r.date), text: (r) => fd(r.date) },
         { key: 'party', label: 'អតិថិជន / អ្នកផ្គត់ផ្គង់' }, { key: 'phone', label: 'ទូរស័ព្ទ' },

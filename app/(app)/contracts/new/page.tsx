@@ -75,7 +75,7 @@ export default function NewContract() {
           <Row l="តម្លៃលក់" r={money(price)} /><Row l="ប្រាក់កក់" r={money(down)} /><Row l="ប្រាក់ដើមនៅសល់" r={money(principal)} />
           <Row l={`ការប្រាក់ ${rate}% × ${months} ខែ`} r={money(total - principal)} />
           <div className="border-t pt-2"><Row l="សរុបត្រូវបង់" r={money(total)} b /></div>
-          <div className="rounded-lg bg-emerald-50 p-3 text-center text-emerald-800"><div className="text-xs">បង់ប្រចាំខែ</div><div className="text-2xl font-bold">{money(monthly)}</div></div>
+          <div className="rounded-lg bg-emerald-50 p-3 text-center text-emerald-800"><div className="text-sm">បង់ប្រចាំខែ</div><div className="text-2xl font-bold">{money(monthly)}</div></div>
           <button className="btn btn-green w-full !py-2.5" disabled={busy} onClick={save}>💾 បង្កើតកិច្ចសន្យា</button>
         </div>
       </div>

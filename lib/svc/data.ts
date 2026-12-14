@@ -139,6 +139,11 @@ async function loadSample() {
   const exp: [number, string, string, number][] = [[28, 'ឈ្នួលហាង', 'ឈ្នួលហាងខែនេះ', 400], [27, 'ប្រាក់ខែបុគ្គលិក', 'ប្រាក់ខែបុគ្គលិក ៤ នាក់', 1280], [20, 'ទឹកភ្លើង', 'ទឹក ភ្លើង', 85], [15, 'អ៊ីនធឺណិត', 'Wi-Fi ប្រចាំខែ', 25], [6, 'ផ្សព្វផ្សាយ', 'Facebook Ads', 40], [2, 'ដឹកជញ្ជូន', 'ថ្លៃដឹកទំនិញ', 12]];
   for (const [d, cat, desc, amt] of exp) await q(`INSERT INTO expense(date,category,description,amount,method) VALUES($1,$2,$3,$4,'សាច់ប្រាក់')`, [addDays(today, -d), cat, desc, amt]);
   await q(`INSERT INTO income(date,category,description,amount,method,source) VALUES($1,'ចំណូលផ្សេងៗ','កម្រៃពីការបញ្ជូនលុយ',18,'សាច់ប្រាក់','manual')`, [addDays(today, -9)]);
+  for (const [d, code, nm, qty, cost, price, type, note] of [[16, 'A004', 'ស្រោម iPhone 15', 2, 2, 5, 'ខូច/បាត់', 'ខូចពេលដឹក'], [9, 'A005', 'កញ្ចក់ការពារអេក្រង់', 3, 1, 3, 'ប្រើផ្ទាល់ខ្លួន', 'ដាក់បង្ហាញក្នុងហាង'], [4, 'A006', 'Power Bank 10000mAh', 1, 14, 22, 'ផ្សេងៗ', 'ជូនអតិថិជន VIP']] as [number, string, string, number, number, number, string, string][])
+    await q(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,$2,'',$3,$4,$5,$6,$7,'សុខា',$8)`, [addDays(today, -d), type, code, nm, qty, cost, price, note]);
+  for (const [d, cat, desc, amt] of [[21, 'លក់គ្រឿងបន្លាស់', 'លក់ថ្មជំនួសដោយផ្ទាល់', 35], [13, 'ចំណូលផ្សេងៗ', 'សេវាដំឡើងកម្មវិធី', 12], [3, 'ចំណូលផ្សេងៗ', 'កម្រៃពីការបញ្ជូនលុយ', 22]] as [number, string, string, number][])
+    await q(`INSERT INTO income(date,category,description,amount,method,source) VALUES($1,$2,$3,$4,'សាច់ប្រាក់','manual')`, [addDays(today, -d), cat, desc, amt]);
+  await q(`INSERT INTO expense(date,category,description,amount,method) VALUES($1,'ទិញសម្ភារៈ','ក្រដាសព្រីន និងស្ទីកគ័រ',18,'សាច់ប្រាក់')`, [addDays(today, -7)]);
   await q(`INSERT INTO settings(key,value) VALUES('sample_loaded','1') ON CONFLICT(key) DO UPDATE SET value='1'`);
   void addMonths;
 }

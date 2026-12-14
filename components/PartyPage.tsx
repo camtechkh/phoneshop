@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import { useState } from 'react';
 import { act, api, useData } from '@/lib/client';
 import { Confirm, Field, FilterBar, Modal, PageHead, useFilter } from '@/components/ui';
@@ -17,7 +18,7 @@ export default function PartyPage({ kind }: { kind: 'suppliers' | 'customers' })
     <div>
       <PageHead title={title} icon={sup ? '🏭' : '👥'}><button className="btn btn-green" onClick={() => setEdit({ name: '', phone: '', address: '', note: '' })}>＋ បន្ថែម</button></PageHead>
       <FilterBar f={f} set={set} periods={[]} />
-      <DataTable title={`បញ្ជី${title}`} rows={rows} loading={loading} cols={[
+      <DataTable bulk={{ key: (r: any) => r.id, run: (rs: any[]) => bulkDelete(rs, `${kind}.delete`, (r: any) => ({ id: r.id }), reload) }} title={`បញ្ជី${title}`} rows={rows} loading={loading} cols={[
         { key: 'name', label: 'ឈ្មោះ' }, { key: 'phone', label: 'ទូរស័ព្ទ' }, { key: 'address', label: 'អាសយដ្ឋាន' },
         { key: 'invoices', label: 'វិក្កយបត្រ', align: 'r' }, { key: 'note', label: 'កំណត់ចំណាំ' },
       ]} actions={(r) => (<><button className="btn btn-blue !py-0.5" onClick={() => setEdit(r)}>កែ</button>{' '}<button className="btn btn-red !py-0.5" onClick={() => setDel(r)}>លុប</button></>)} />

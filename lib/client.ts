@@ -86,3 +86,13 @@ export async function exportXlsx(name: string, cols: string[], rows: (string | n
   XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 28).replace(/[\\/?*[\]:]/g, ' ') || 'Sheet1');
   XLSX.writeFile(wb, `${name}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
+
+export async function bulkDelete<T>(rows: T[], action: string, arg: (r: T) => any, reload: () => void) {
+  let ok = 0, fail = 0, last = '';
+  for (const r of rows) {
+    try { await api(action, arg(r)); ok++; } catch (e: any) { fail++; last = e.message; }
+  }
+  reload();
+  if (fail) toast(`លុបបាន ${ok} · បរាជ័យ ${fail}${last ? ' (' + last + ')' : ''}`, 'err');
+  else toast(`បានលុប ${ok} កំណត់ត្រា`);
+}

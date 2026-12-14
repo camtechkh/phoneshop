@@ -1,4 +1,5 @@
 'use client';
+import { bulkDelete } from '@/lib/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useData } from '@/lib/client';
@@ -29,7 +30,7 @@ export default function InvoiceList({ kind }: { kind: 'sale' | 'buy' }) {
       <FilterBar f={f} set={set} searchPh="លេខវិក្កយបត្រ ឈ្មោះ ទូរស័ព្ទ...">
         <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['បង់គ្រប់', 'បង់ខ្វះ', 'មិនទាន់បង់']} /></div>
       </FilterBar>
-      <DataTable title={sale ? 'ប្រវត្តិលក់' : 'ប្រវត្តិទិញចូល'} sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.inv_no)} cols={[
+      <DataTable bulk={{ key: (r: any) => r.inv_no, run: (rs: any[]) => bulkDelete(rs, 'invoice.delete', (r: any) => ({ inv_no: r.inv_no }), reload) }} title={sale ? 'ប្រវត្តិលក់' : 'ប្រវត្តិទិញចូល'} sub={periodLabel(f)} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.inv_no)} cols={[
         { key: 'inv_no', label: 'លេខវិក្កយបត្រ' }, { key: 'date', label: 'កាលបរិច្ឆេទ', render: (r) => fd(r.date), text: (r) => fd(r.date) },
         { key: 'party', label: sale ? 'អតិថិជន' : 'អ្នកផ្គត់ផ្គង់' }, { key: 'phone', label: 'ទូរស័ព្ទ' },
         { key: 'qty', label: 'ចំនួន', align: 'r', render: (r) => num(r.qty), text: (r) => r.qty },
