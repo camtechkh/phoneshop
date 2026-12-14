@@ -5,7 +5,9 @@ const STOCK_SQL = `
 SELECT p.*,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
-  COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty
+  COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty,
+  COALESCE((SELECT thumb FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code ORDER BY m.id LIMIT 1),'') AS thumb,
+  (SELECT count(*)::int FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code) AS photos
 FROM products p`;
 
 export function stockStatus(stock: number, min: number) {
@@ -51,6 +53,7 @@ export const stock = {
   'products.delete': async (a: { code: string }) => {
     const u = await q1(`SELECT (SELECT count(*) FROM invoice_lines WHERE code=$1)+(SELECT count(*) FROM stock_out WHERE code=$1)+(SELECT count(*) FROM devices WHERE product_code=$1) c`, [a.code]);
     if (u.c > 0) throw new Error('មិនអាចលុបបាន ព្រោះទំនិញនេះមានប្រតិបត្តិការរួចហើយ');
+    await q(`DELETE FROM images WHERE owner_type='product' AND owner_id=$1`, [a.code]);
     await q(`DELETE FROM products WHERE code=$1`, [a.code]);
     return true;
   },

@@ -4,7 +4,9 @@ import { invoices } from './svc/invoices';
 import { credit } from './svc/credit';
 import { finance, reports } from './svc/reports';
 import { data } from './svc/data';
+import { usersSvc } from './svc/users';
+import { images } from './svc/images';
 
-export const REGISTRY: Record<string, (a: any) => Promise<any>> = {
-  ...core, ...stock, ...invoices, ...credit, ...finance, ...reports, ...data,
+export const REGISTRY: Record<string, (a: any, u?: any) => Promise<any>> = {
+  ...core, ...stock, ...invoices, ...credit, ...finance, ...reports, ...data, ...usersSvc, ...images,
 };

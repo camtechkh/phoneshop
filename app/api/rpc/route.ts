@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { REGISTRY } from '@/lib/rpc';
-import { isAuthed, currentPinHash, hashPin, signToken, COOKIE } from '@/lib/auth';
+import { currentUser } from '@/lib/auth';
+import { actionModules, can, needsDelete } from '@/lib/perm';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -11,25 +11,17 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'សំណើមិនត្រឹមត្រូវ' }, { status: 400 }); }
   const { action, arg } = body || {};
   try {
-    if (action === 'auth.login') {
-      const h = await currentPinHash(true);
-      if (!h) return NextResponse.json({ data: true });
-      if (hashPin(String(arg?.pin ?? '')) !== h) return NextResponse.json({ error: 'PIN មិនត្រឹមត្រូវ' }, { status: 401 });
-      cookies().set(COOKIE, signToken(h), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 });
-      return NextResponse.json({ data: true });
-    }
-    if (action === 'auth.logout') {
-      cookies().delete(COOKIE);
-      return NextResponse.json({ data: true });
-    }
-    if (action === 'auth.status') {
-      const h = await currentPinHash(true);
-      return NextResponse.json({ data: { needPin: !!h, authed: await isAuthed() } });
-    }
-    if (!(await isAuthed())) return NextResponse.json({ error: 'សូមចូលប្រើដោយ PIN', code: 401 }, { status: 401 });
     const fn = REGISTRY[action];
     if (!fn) return NextResponse.json({ error: 'មិនស្គាល់សកម្មភាព ' + action }, { status: 404 });
-    const out = await fn(arg ?? {});
+    const open = action === 'auth.login' || action === 'auth.forgot' || action === 'auth.logout';
+    const user = open ? null : await currentUser();
+    if (!open) {
+      if (action === 'auth.me') return NextResponse.json({ data: user });
+      if (!user) return NextResponse.json({ error: 'សូមចូលប្រើជាមុន', code: 401 }, { status: 401 });
+      if (!can(user.perms, actionModules(action, arg))) return NextResponse.json({ error: 'អ្នកគ្មានសិទ្ធិធ្វើសកម្មភាពនេះទេ', code: 403 }, { status: 403 });
+      if (needsDelete(action) && !user.perms.includes('delete')) return NextResponse.json({ error: 'អ្នកគ្មានសិទ្ធិលុបទេ', code: 403 }, { status: 403 });
+    }
+    const out = await fn(arg ?? {}, user || undefined);
     return NextResponse.json({ data: out === undefined ? null : out });
   } catch (e: any) {
     const msg = e?.message || 'មានបញ្ហា';

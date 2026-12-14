@@ -1,11 +1,7 @@
-@import '@fontsource/noto-sans-khmer/khmer-400.css';
-@import '@fontsource/noto-sans-khmer/khmer-500.css';
-@import '@fontsource/noto-sans-khmer/khmer-700.css';
-@import '@fontsource/noto-sans-khmer/latin-400.css';
-@import '@fontsource/noto-sans-khmer/latin-500.css';
-@import '@fontsource/noto-sans-khmer/latin-700.css';
-@import '@fontsource/moul/khmer-400.css';
-@import '@fontsource/moul/latin-400.css';
+@import '@fontsource/battambang/khmer-400.css';
+@import '@fontsource/battambang/khmer-700.css';
+@import '@fontsource/battambang/latin-400.css';
+@import '@fontsource/battambang/latin-700.css';
 
 @tailwind base;
 @tailwind components;
@@ -13,8 +9,9 @@
 
 :root { --brand: #1d4f7a; }
 html { font-size: 17px; }
-body { font-family: 'Noto Sans Khmer', system-ui, sans-serif; line-height: 1.75; color: #1e293b; background: #f1f5f9; -webkit-font-smoothing: antialiased; }
-.font-moul { font-family: 'Moul', 'Noto Sans Khmer', serif; font-weight: 400; line-height: 2; }
+body { font-family: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif; line-height: 1.75; color: #1e293b; background: #f1f5f9; -webkit-font-smoothing: antialiased; }
+.font-head, h1, h2, h3 { font-family: 'Krasar', 'Krasar Bold', 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif; font-weight: 700; line-height: 1.7; }
+.font-head { font-family: 'Krasar', 'Khmer OS Battambang', 'Battambang', sans-serif; font-weight: 700; line-height: 1.7; }
 input, select, textarea, button { font-family: inherit; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }

@@ -18,12 +18,12 @@ function Inner({ params }: { params: { no: string } }) {
       <div className="flex items-center gap-3 border-b-2 border-slate-700 pb-2">
         {s.logo ? <img src={s.logo} alt="" className="h-14 w-14 object-contain" /> : null}
         <div className="flex-1 text-center">
-          <div className="font-moul text-lg">{s.shop_name}</div>
+          <div className="font-head text-lg">{s.shop_name}</div>
           <div className="text-xs">{s.address}{s.phone ? ' · ទូរស័ព្ទ ' + s.phone : ''}</div>
         </div>
         {s.logo ? <div className="w-14" /> : null}
       </div>
-      <h1 className="font-moul my-2 text-center text-base">{sale ? 'វិក្កយបត្រលក់' : 'វិក្កយបត្រទិញចូល'}</h1>
+      <h1 className="font-head my-2 text-center text-base">{sale ? 'វិក្កយបត្រលក់' : 'វិក្កយបត្រទិញចូល'}</h1>
       <div className="mb-2 grid grid-cols-2 gap-x-4 text-[13px]">
         <div>លេខ៖ <b>{inv.inv_no}</b></div><div className="text-right">កាលបរិច្ឆេទ៖ {fd(inv.date)}</div>
         <div>{sale ? 'អតិថិជន' : 'អ្នកផ្គត់ផ្គង់'}៖ <b>{inv.party}</b></div><div className="text-right">ទូរស័ព្ទ៖ {inv.phone}</div>

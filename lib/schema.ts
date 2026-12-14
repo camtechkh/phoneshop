@@ -172,4 +172,26 @@ CREATE TABLE IF NOT EXISTS staff(
   status text NOT NULL DEFAULT 'កំពុងធ្វើការ',
   note text NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS users(
+  id serial PRIMARY KEY,
+  username text UNIQUE NOT NULL,
+  name text NOT NULL DEFAULT '',
+  pw_hash text NOT NULL,
+  role text NOT NULL DEFAULT 'seller',
+  active boolean NOT NULL DEFAULT true,
+  must_change boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_login timestamptz
+);
+CREATE TABLE IF NOT EXISTS images(
+  id serial PRIMARY KEY,
+  owner_type text NOT NULL,
+  owner_id text NOT NULL,
+  label text NOT NULL DEFAULT '',
+  name text NOT NULL DEFAULT '',
+  thumb text NOT NULL DEFAULT '',
+  data text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id);
 `;

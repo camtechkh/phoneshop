@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ImageManager, { ImageManagerHandle } from '@/components/ImageManager';
 import { useRouter } from 'next/navigation';
 import { act, api, useData } from '@/lib/client';
 import { Field, Modal, NumInput, PageHead, Select } from '@/components/ui';
@@ -14,6 +15,7 @@ export default function NewContract() {
   const [imeis, setImeis] = useState<string[]>([]);
   const [done, setDone] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const im = useRef<ImageManagerHandle>(null);
   const u = (k: string, x: any) => setV((o: any) => ({ ...o, [k]: x }));
   const prod = useMemo(() => (prods || []).find((p) => p.code === v.product_code), [prods, v.product_code]);
   useEffect(() => {
@@ -29,7 +31,7 @@ export default function NewContract() {
   const principal = Math.max(0, price - down), total = r2(principal * (1 + (rate / 100) * months)), monthly = r2(total / months);
   const save = async () => {
     setBusy(true);
-    try { const r = await api('contracts.create', v); setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
+    try { const r: any = await api('contracts.create', v); try { await im.current?.flush(r.code); } catch { (await import('@/lib/client')).toast('បង្កើតកិច្ចសន្យាហើយ ប៉ុន្តែរូបភាពមួយចំនួនបញ្ចូលមិនបាន', 'err'); } setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <div>
@@ -70,7 +72,8 @@ export default function NewContract() {
           <Field label="អ្នកលក់"><Select value={v.staff} onChange={(x) => u('staff', x)} placeholder="" options={(staff || []).map((x) => x.name)} /></Field>
           <Field label="កំណត់ចំណាំ"><input className="inp" value={v.note} onChange={(e) => u('note', e.target.value)} /></Field>
         </div>
-        <div className="card h-fit space-y-2">
+        <div className="lg:col-span-2 lg:row-start-2"><ImageManager ref={im} type="contract" id={null} title="រូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន" labels={['អត្តសញ្ញាណប័ណ្ណ (មុខ)', 'អត្តសញ្ញាណប័ណ្ណ (ក្រោយ)', 'រូបថតអតិថិជន', 'អ្នកធានា', 'ឯកសារផ្សេងៗ']} /></div>
+        <div className="card h-fit space-y-2 lg:col-start-3 lg:row-start-1">
           <div className="font-semibold text-brand-dark">សង្ខេបការទូទាត់</div>
           <Row l="តម្លៃលក់" r={money(price)} /><Row l="ប្រាក់កក់" r={money(down)} /><Row l="ប្រាក់ដើមនៅសល់" r={money(principal)} />
           <Row l={`ការប្រាក់ ${rate}% × ${months} ខែ`} r={money(total - principal)} />

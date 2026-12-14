@@ -3,8 +3,8 @@ import { addDays, todayStr, r2, addMonths } from '../util';
 import { createInvoice } from './invoices';
 import { credit } from './credit';
 
-const TABLES = ['lists', 'products', 'devices', 'suppliers', 'customers', 'invoices', 'invoice_lines', 'payments', 'contracts', 'schedule', 'repairs', 'stock_out', 'income', 'expense', 'staff', 'counters'];
-const TX_TABLES = ['payments', 'invoice_lines', 'invoices', 'devices', 'schedule', 'contracts', 'repairs', 'stock_out', 'income', 'expense', 'products', 'suppliers', 'customers', 'staff', 'counters'];
+const TABLES = ['lists', 'products', 'devices', 'suppliers', 'customers', 'invoices', 'invoice_lines', 'payments', 'contracts', 'schedule', 'repairs', 'stock_out', 'income', 'expense', 'staff', 'counters', 'images'];
+const TX_TABLES = ['payments', 'invoice_lines', 'invoices', 'devices', 'schedule', 'contracts', 'repairs', 'stock_out', 'income', 'expense', 'products', 'suppliers', 'customers', 'staff', 'counters', 'images'];
 
 export async function resetAll() {
   await tx(async (c) => {

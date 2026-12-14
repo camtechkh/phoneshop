@@ -1,7 +1,4 @@
 import { q, q1, tx } from '../db';
-import { hashPin, signToken, clearPinCache, currentPinHash } from '../auth';
-import { cookies } from 'next/headers';
-import { COOKIE } from '../auth';
 
 export const DEFAULT_LISTS: Record<string, string[]> = {
   category: ['ទូរស័ព្ទ', 'ថេប្លេត', 'កាស និងស្ព្រីកឺ', 'ឆ្នាំងសាក និងខ្សែ', 'ស្រោម និងកញ្ចក់', 'Power Bank', 'ឧបករណ៍ផ្សេងៗ', 'គ្រឿងបន្លាស់'],
@@ -53,9 +50,9 @@ export async function getSettings(): Promise<Record<string, string>> {
   const rows = await q(`SELECT key,value FROM settings`);
   const o: Record<string, string> = {};
   for (const r of rows) o[r.key] = r.value;
-  const hasPin = !!o.pin;
   delete o.pin;
-  return { ...o, has_pin: hasPin ? '1' : '0' };
+  delete o.role_perms;
+  return o;
 }
 
 export const core = {
@@ -66,21 +63,6 @@ export const core = {
       if (a[k] !== undefined) await q(`INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, [k, String(a[k])]);
     }
     return getSettings();
-  },
-  'auth.setPin': async (a: { pin: string; old?: string }) => {
-    const cur = await currentPinHash(true);
-    if (cur && hashPin(a.old || '') !== cur) throw new Error('PIN ចាស់មិនត្រឹមត្រូវ');
-    if (!a.pin) {
-      await q(`DELETE FROM settings WHERE key='pin'`);
-      clearPinCache();
-      return { ok: true, pin: false };
-    }
-    if (!/^\d{4,12}$/.test(a.pin)) throw new Error('PIN ត្រូវជាលេខ ៤ ដល់ ១២ ខ្ទង់');
-    const h = hashPin(a.pin);
-    await q(`INSERT INTO settings(key,value) VALUES('pin',$1) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, [h]);
-    clearPinCache();
-    cookies().set(COOKIE, signToken(h), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 });
-    return { ok: true, pin: true };
   },
   'lists.get': async (a?: { kind?: string }) => {
     await ensureDefaults();

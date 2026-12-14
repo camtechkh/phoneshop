@@ -29,12 +29,12 @@ export default function PrintTable() {
       <div className="mb-3 flex items-center gap-3 border-b-2 border-brand pb-2">
         {s.logo ? <img src={s.logo} alt="" className="h-14 w-14 object-contain" /> : null}
         <div className="flex-1">
-          <div className="font-moul text-base text-brand-dark">{s.shop_name}</div>
+          <div className="font-head text-base text-brand-dark">{s.shop_name}</div>
           <div className="text-xs text-slate-600">{s.address} {s.phone ? '· ' + s.phone : ''}</div>
         </div>
         <div className="text-right text-xs text-slate-500">កាលបរិច្ឆេទ៖ {fd(todayStr())}</div>
       </div>
-      <h1 className="font-moul mb-1 text-center text-base">{p.title}</h1>
+      <h1 className="font-head mb-1 text-center text-base">{p.title}</h1>
       {p.sub ? <div className="mb-2 text-center text-xs text-slate-600">{p.sub}</div> : null}
       <table className="w-full border-collapse" style={{ fontSize: fs }}>
         <thead>

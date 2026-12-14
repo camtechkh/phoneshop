@@ -1,6 +1,7 @@
 'use client';
 import { bulkDelete } from '@/lib/client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import ImageManager, { ImageManagerHandle } from '@/components/ImageManager';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
@@ -21,7 +22,10 @@ export default function Products() {
     if (p) setEdit({ ...p, isNew: false });
     else setEdit({ ...empty, code: await api('products.nextCode'), unit: lists.unit?.[0] || 'គ្រឿង', isNew: true });
   };
-  const save = async () => { if (await act(() => api('products.save', edit), 'បានរក្សាទុក')) { setEdit(null); reload(); } };
+  const im = useRef<ImageManagerHandle>(null);
+  const save = async () => {
+    if (await act(async () => { await api('products.save', edit); if (edit.isNew) await im.current?.flush(edit.code); }, 'បានរក្សាទុក')) { setEdit(null); reload(); }
+  };
   const u = (k: string, v: any) => setEdit((e: any) => ({ ...e, [k]: v }));
   return (
     <div>
@@ -30,6 +34,7 @@ export default function Products() {
         <div className="w-44"><Select value={cat} onChange={setCat} placeholder="ប្រភេទទាំងអស់" options={lists.category || []} /></div>
       </FilterBar>
       <DataTable bulk={{ key: (r: any) => r.code, run: (rs: any[]) => bulkDelete(rs, 'products.delete', (r: any) => ({ code: r.code }), reload) }} title="បញ្ជីមុខទំនិញ" rows={rows} loading={loading} landscape cols={[
+        { key: 'thumb', label: 'រូប', noExport: true, render: (r) => (r.thumb ? <img src={r.thumb} alt="" className="h-11 w-11 cursor-pointer rounded-lg border object-cover" onClick={(e) => { e.stopPropagation(); open(r); }} /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-300">📷</div>) },
         { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' },
         { key: 'unit', label: 'ខ្នាត' }, { key: 'cost', label: 'តម្លៃដើម', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => money(r.price), text: (r) => r.price },
@@ -62,6 +67,7 @@ export default function Products() {
             <label className="col-span-2 flex items-center gap-2 pt-5 text-sm md:col-span-3"><input type="checkbox" checked={edit.track_imei} onChange={(e) => u('track_imei', e.target.checked)} className="h-4 w-4" />តាមដាន IMEI / Serial (ទូរស័ព្ទ ថេប្លេត — លក់បានតែ IMEI ដែលមានក្នុងស្ដុក)</label>
             <Field label="កំណត់ចំណាំ" className="col-span-2 md:col-span-3"><input className="inp" value={edit.note} onChange={(e) => u('note', e.target.value)} /></Field>
           </div>
+          <div className="mt-3"><ImageManager ref={im} type="product" id={edit.isNew ? null : edit.code} title="រូបថតទំនិញ" /></div>
         </Modal>
       ) : null}
       {del ? <Confirm text={`លុបទំនិញ «${del.name}» ?`} onNo={() => setDel(null)} onYes={async () => { if (await act(() => api('products.delete', { code: del.code }), 'បានលុប')) reload(); setDel(null); }} /> : null}

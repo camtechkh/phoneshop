@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import ImageManager from '@/components/ImageManager';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
@@ -34,6 +35,7 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
         <div className="rounded-lg bg-emerald-50 p-2"><div className="text-sm text-slate-500">បានបង់</div><b className="text-emerald-700">{money(c.paid)}</b></div>
         <div className="rounded-lg bg-rose-50 p-2"><div className="text-sm text-slate-500">នៅខ្វះ</div><b className="text-rose-700">{money(c.remain)}</b> <Badge text={c.status} /></div>
       </div>
+      <div className="mb-3"><ImageManager type="contract" id={c.code} title="រូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន" labels={['អត្តសញ្ញាណប័ណ្ណ (មុខ)', 'អត្តសញ្ញាណប័ណ្ណ (ក្រោយ)', 'រូបថតអតិថិជន', 'អ្នកធានា', 'ឯកសារផ្សេងៗ']} /></div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px]">
           <thead><tr><th className="th">លើកទី</th><th className="th">ថ្ងៃកំណត់</th><th className="th !text-right">ត្រូវបង់</th><th className="th !text-right">បានបង់</th><th className="th">ថ្ងៃបង់</th><th className="th !text-right">យឺត(ថ្ងៃ)</th><th className="th">ស្ថានភាព</th></tr></thead>

@@ -13,9 +13,9 @@ export default function PrintSchedule({ params }: { params: { code: string } }) 
       <PrintBar />
       <div className="mb-2 flex items-center gap-3 border-b-2 border-slate-700 pb-2">
         {s.logo ? <img src={s.logo} alt="" className="h-12 w-12 object-contain" /> : null}
-        <div><div className="font-moul text-base">{s.shop_name}</div><div className="text-xs">{s.address} · {s.phone}</div></div>
+        <div><div className="font-head text-base">{s.shop_name}</div><div className="text-xs">{s.address} · {s.phone}</div></div>
       </div>
-      <h1 className="font-moul mb-2 text-center text-base">តារាងបង់ប្រាក់រំលោះ</h1>
+      <h1 className="font-head mb-2 text-center text-base">តារាងបង់ប្រាក់រំលោះ</h1>
       <div className="mb-2 grid grid-cols-2 gap-x-4 text-[13px]">
         <div>កិច្ចសន្យា៖ <b>{c.code}</b></div><div>ថ្ងៃចុះកិច្ចសន្យា៖ {fd(c.date)}</div>
         <div>អតិថិជន៖ <b>{c.customer}</b></div><div>ទូរស័ព្ទ៖ {c.phone}</div>

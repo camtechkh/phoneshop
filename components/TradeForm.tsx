@@ -97,7 +97,7 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
                 <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border bg-white shadow-xl">
                   {found.map((p) => (
                     <button key={p.code} onClick={() => add(p)} className="flex w-full items-center justify-between border-b px-3 py-1.5 text-left text-sm hover:bg-sky-50">
-                      <span><b>{p.code}</b> {p.name}</span>
+                      <span className="flex items-center gap-2">{p.thumb ? <img src={p.thumb} alt="" className="h-9 w-9 rounded object-cover" /> : null}<span><b>{p.code}</b> {p.name}</span></span>
                       <span className="text-sm text-slate-500">{sale ? money(wholesale && p.wholesale > 0 ? p.wholesale : p.price) : money(p.cost)} · ស្ដុក {num(p.stock)}</span>
                     </button>
                   ))}

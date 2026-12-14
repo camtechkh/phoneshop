@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation';
-import { isAuthed } from '@/lib/auth';
+import { currentUser } from '@/lib/auth';
 import Shell from '@/components/Shell';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  let ok = true;
+  let user = null;
   let err = '';
   try {
-    ok = await isAuthed();
+    user = await currentUser();
   } catch (e: any) {
     err = String(e?.message || e);
   }
@@ -22,6 +22,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
     );
   }
-  if (!ok) redirect('/login');
-  return <Shell>{children}</Shell>;
+  if (!user) redirect('/login');
+  return <Shell user={user}>{children}</Shell>;
 }

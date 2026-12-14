@@ -16,7 +16,6 @@ export default function Settings() {
   const [v, setV] = useState<Record<string, string> | null>(null);
   const f = v || s;
   const u = (k: string, x: string) => setV({ ...f, [k]: x });
-  const [pin, setPin] = useState({ old: '', pin: '' });
   const [cf, setCf] = useState<string>('');
   const [busy, setBusy] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -82,18 +81,10 @@ export default function Settings() {
               ))}
             </div>
             <div className="rounded-lg border bg-slate-50 p-3">
-              <div className="font-moul text-base">ហាងលក់ទូរស័ព្ទ ខេមធិច — ក្បាលអក្សរ Moul</div>
-              <div>អក្សរខ្មែរ Noto Sans Khmer៖ កខគឃងចឆជឈញ ០១២៣៤៥៦៧៨៩ — ជើងអក្សរ ក្រុង ស្រ្តី ខ្ញុំ ប្រព័ន្ធ</div>
+              <div className="font-head text-base">ហាងលក់ទូរស័ព្ទ ខេមធិច — ចំណងជើង (Krasar Bold)</div>
+              <div>អក្សរធម្មតា (Khmer OS Battambang)៖ កខគឃងចឆជឈញ ០១២៣៤៥៦៧៨៩ — ជើងអក្សរ ក្រុង ស្រ្តី ខ្ញុំ ប្រព័ន្ធ</div>
               <div className="font-bold">អក្សរដិត៖ វិក្កយបត្រលក់ $1,234.50 · Invoice SO-00001</div>
             </div>
-          </div>
-          <div className="card">
-            <div className="mb-2 font-semibold text-brand-dark">ពាក្យសម្ងាត់ PIN (ជម្រើស)</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="PIN ចាស់ (បើមាន)"><input type="password" className="inp" value={pin.old} onChange={(e) => setPin({ ...pin, old: e.target.value })} /></Field>
-              <Field label="PIN ថ្មី (៤-១២ ខ្ទង់ / ទទេ = បិទ)"><input type="password" inputMode="numeric" className="inp" value={pin.pin} onChange={(e) => setPin({ ...pin, pin: e.target.value })} /></Field>
-            </div>
-            <button className="btn btn-orange mt-2" onClick={async () => { if (await act(() => api('auth.setPin', pin), 'បានកំណត់ PIN')) setPin({ old: '', pin: '' }); }}>កំណត់ PIN</button>
           </div>
           <div className="card">
             <div className="mb-2 font-semibold text-brand-dark">ទិន្នន័យ</div>

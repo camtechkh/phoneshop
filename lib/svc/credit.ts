@@ -112,6 +112,7 @@ export const credit = {
       await c.query(`UPDATE devices SET status='stock', contract='' WHERE contract=$1`, [a.code]);
       await c.query(`DELETE FROM stock_out WHERE ref=$1 AND type='បង់រំលោះ'`, [a.code]);
       await c.query(`DELETE FROM income WHERE source='inst' AND ref=$1`, [a.code]);
+      await c.query(`DELETE FROM images WHERE owner_type='contract' AND owner_id=$1`, [a.code]);
       await c.query(`DELETE FROM contracts WHERE code=$1`, [a.code]);
     });
     return true;
