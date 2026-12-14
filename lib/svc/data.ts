@@ -42,15 +42,15 @@ export const data = {
     return true;
   },
   'data.reset': async () => { await resetAll(); return true; },
-  'data.sample': async () => { await loadSample(); return true; },
+  'data.sample': async (a: { step?: number } = {}) => { await loadSample(a.step || 1); return true; },
 };
 
 function imeiGen(seed: number, n: number) {
   return Array.from({ length: n }, (_, i) => '3569' + String(38035000 + seed * 100 + i).padStart(11, '0'));
 }
 
-async function loadSample() {
-  await resetAll();
+async function loadSample(step: number) {
+  if (step === 1) await resetAll();
   const today = todayStr();
   const P: any[] = [
     ['P001', 'iPhone 15 128GB', 'Apple', 'ទូរស័ព្ទ', '128GB', 640, 729, 690, 2, 'ខ្មៅ', 12, true],
@@ -71,6 +71,7 @@ async function loadSample() {
     ['G001', 'អេក្រង់ iPhone 13 (គ្រឿងបន្លាស់)', 'Apple', 'គ្រឿងបន្លាស់', '', 75, 110, 95, 2, '', 0, false],
     ['G002', 'ថ្ម iPhone 11 (គ្រឿងបន្លាស់)', 'Apple', 'គ្រឿងបន្លាស់', '', 20, 35, 28, 3, '', 0, false],
   ];
+  if (step === 1) {
   for (const p of P) {
     await q(`INSERT INTO products(code,name,brand,category,model,cost,price,wholesale,min_stock,color,warranty,track_imei) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
       [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]]);
@@ -94,14 +95,18 @@ async function loadSample() {
   await buy(45, 'Mobile Plus Wholesale', '012 888 999', [['P005', 8, 150], ['P006', 4, 260], ['P007', 5, 135]], false);
   await buy(30, 'Accessory Hub Cambodia', '096 777 666', [['A001', 6, 180], ['A002', 40, 3], ['A003', 20, 12], ['A004', 40, 2], ['A005', 60, 1], ['A006', 12, 14], ['A007', 12, 12], ['G001', 4, 75], ['G002', 8, 20]]);
 
-  const take = (code: string, n: number) => imeiOf[code].splice(0, n);
+  }
+  const take = async (code: string, n: number): Promise<string[]> => (await q(`SELECT imei FROM devices WHERE product_code=$1 AND status='stock' ORDER BY imei LIMIT $2`, [code, n])).map((r) => r.imei);
   const sale = async (d: number, cu: string, ph: string, staff: string, lines: any[], mode: 'full' | 'custom' = 'full', paid = 0, method = 'សាច់ប្រាក់') => {
+    for (const l of lines) if (P.find((p) => p[0] === l.code)![11]) l.imeis = await take(l.code, l.qty);
     await createInvoice('sale', { date: addDays(today, -d), party: cu, phone: ph, address: 'ភ្នំពេញ', staff, method, lines, pay_mode: mode, paid });
   };
   const ln = (code: string, qty: number, price: number, extra: any = {}) => {
     const trk = P.find((p) => p[0] === code)![11];
-    return { code, qty, price, imeis: trk ? take(code, qty) : [], ...extra };
+    void trk;
+    return { code, qty, price, imeis: [] as string[], ...extra };
   };
+  if (step === 2) {
   await sale(28, 'លោក ចាន់ ដារ៉ា', '012 600 700', 'វិបុល', [ln('P001', 1, 729), ln('A004', 1, 5), ln('A005', 1, 3)]);
   await sale(26, 'អ្នកស្រី ជា សុភាព', '081 555 666', 'វិបុល', [ln('P003', 1, 389), ln('A003', 1, 18)], 'custom', 200, 'ABA');
   await sale(22, 'លោក ហេង សុខា', '097 222 333', 'សុខា', [ln('P005', 2, 189), ln('A002', 2, 6)]);
@@ -115,8 +120,10 @@ async function loadSample() {
   await sale(1, 'អ្នកស្រី ស៊ន សុខា', '012 765 432', 'សុខា', [ln('P008', 1, 399)]);
   await sale(0, 'អតិថិជនទូទៅ', '', 'វិបុល', [ln('A002', 2, 6), ln('A005', 2, 3), ln('A004', 1, 5)]);
 
+  }
+  if (step === 3) {
   const ct = async (d: number, cu: string, ph: string, idn: string, g: string, gp: string, code: string, price: number, down: number, rate: number, months: number, firstD: number, payN: number) => {
-    const im = take(code, 1)[0];
+    const im = (await take(code, 1))[0];
     const r: any = await credit['contracts.create']({
       date: addDays(today, -d), customer: cu, phone: ph, id_no: idn, address: 'ភូមិត្រពាំងថ្លឹង សង្កាត់ច្បារអំពៅ ភ្នំពេញ', guarantor: g, g_phone: gp,
       product_code: code, imei: im, price, down, rate_pct: rate, months, first_date: addDays(today, -firstD), staff: 'សុខា',
@@ -136,6 +143,8 @@ async function loadSample() {
   await credit['repairs.addPart']({ code: 'RP-0002', product_code: 'G002', qty: 1, staff: 'រតនា' });
   await rp(1, 'លោក សុខ វណ្ណៈ', '010 321 654', 'Samsung A54', 'ចូលទឹក', 20, 0, 'រង់ចាំគ្រឿងបន្លាស់', 'រតនា');
 
+  }
+  if (step === 4) {
   const exp: [number, string, string, number][] = [[28, 'ឈ្នួលហាង', 'ឈ្នួលហាងខែនេះ', 400], [27, 'ប្រាក់ខែបុគ្គលិក', 'ប្រាក់ខែបុគ្គលិក ៤ នាក់', 1280], [20, 'ទឹកភ្លើង', 'ទឹក ភ្លើង', 85], [15, 'អ៊ីនធឺណិត', 'Wi-Fi ប្រចាំខែ', 25], [6, 'ផ្សព្វផ្សាយ', 'Facebook Ads', 40], [2, 'ដឹកជញ្ជូន', 'ថ្លៃដឹកទំនិញ', 12]];
   for (const [d, cat, desc, amt] of exp) await q(`INSERT INTO expense(date,category,description,amount,method) VALUES($1,$2,$3,$4,'សាច់ប្រាក់')`, [addDays(today, -d), cat, desc, amt]);
   await q(`INSERT INTO income(date,category,description,amount,method,source) VALUES($1,'ចំណូលផ្សេងៗ','កម្រៃពីការបញ្ជូនលុយ',18,'សាច់ប្រាក់','manual')`, [addDays(today, -9)]);
@@ -145,5 +154,6 @@ async function loadSample() {
     await q(`INSERT INTO income(date,category,description,amount,method,source) VALUES($1,$2,$3,$4,'សាច់ប្រាក់','manual')`, [addDays(today, -d), cat, desc, amt]);
   await q(`INSERT INTO expense(date,category,description,amount,method) VALUES($1,'ទិញសម្ភារៈ','ក្រដាសព្រីន និងស្ទីកគ័រ',18,'សាច់ប្រាក់')`, [addDays(today, -7)]);
   await q(`INSERT INTO settings(key,value) VALUES('sample_loaded','1') ON CONFLICT(key) DO UPDATE SET value='1'`);
+  }
   void addMonths;
 }

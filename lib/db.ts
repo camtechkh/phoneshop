@@ -37,9 +37,15 @@ export async function ensureSchema() {
     g.__ready = (async () => {
       const c = await pool().connect();
       try {
-        await c.query('SELECT pg_advisory_lock(7731)');
-        await c.query(SCHEMA_SQL);
-        await c.query('SELECT pg_advisory_unlock(7731)');
+        await c.query('BEGIN');
+        try {
+          await c.query('SELECT pg_advisory_xact_lock(7731)');
+          await c.query(SCHEMA_SQL);
+          await c.query('COMMIT');
+        } catch (e) {
+          await c.query('ROLLBACK').catch(() => {});
+          throw e;
+        }
       } finally {
         c.release();
       }

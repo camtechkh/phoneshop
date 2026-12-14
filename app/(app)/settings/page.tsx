@@ -18,6 +18,7 @@ export default function Settings() {
   const u = (k: string, x: string) => setV({ ...f, [k]: x });
   const [pin, setPin] = useState({ old: '', pin: '' });
   const [cf, setCf] = useState<string>('');
+  const [busy, setBusy] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const bakRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState(() => { try { return localStorage.getItem('ps_size') || '17'; } catch { return '17'; } });
@@ -131,9 +132,21 @@ export default function Settings() {
           </div>
         ))}
       </div>
+      {busy ? <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50"><div className="rounded-xl bg-white px-8 py-6 text-lg shadow-2xl">⏳ {busy}</div></div> : null}
       {cf ? <Confirm text={cf === 'reset' ? 'លុបទិន្នន័យគម្រូ / ទិន្នន័យទាំងអស់ក្នុងប្រព័ន្ធ? មិនអាចត្រឡប់វិញបានទេ!' : 'ទាញទិន្នន័យគម្រូ? ទិន្នន័យដែលមានស្រាប់នឹងត្រូវជំនួស!'} onNo={() => setCf('')} onYes={async () => {
         const c = cf; setCf('');
-        if (await act(() => api(c === 'reset' ? 'data.reset' : 'data.sample', {}), 'រួចរាល់')) { reload(); reloadLists(); router.refresh(); }
+        if (c === 'reset') {
+          if (await act(() => api('data.reset', {}), 'បានលុបទិន្នន័យទាំងអស់ — ប្រព័ន្ធទទេ')) { reload(); reloadLists(); router.refresh(); }
+        } else {
+          setBusy('កំពុងទាញទិន្នន័យគម្រូ 1/4 ...');
+          try {
+            for (let i = 1; i <= 4; i++) { setBusy(`កំពុងទាញទិន្នន័យគម្រូ ${i}/4 ...`); await api('data.sample', { step: i }); }
+            const n: any[] = await api('products.list', {});
+            toast(`បានបញ្ចូលទិន្នន័យគម្រូ (${n.length} មុខទំនិញ) — សូមមើលក្នុង ស្ដុក ទិញលក់ ...`);
+            reload(); reloadLists(); router.refresh();
+          } catch (e: any) { toast('ទាញទិន្នន័យគម្រូមិនបាន៖ ' + (e.message || e), 'err'); }
+          setBusy('');
+        }
       }} /> : null}
     </div>
   );
