@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   try {
     const fn = REGISTRY[action];
     if (!fn) return NextResponse.json({ error: 'មិនស្គាល់សកម្មភាព ' + action }, { status: 404 });
-    const open = action === 'auth.login' || action === 'auth.forgot' || action === 'auth.logout';
+    const open = action === 'auth.login' || action === 'auth.logout';
     const user = open ? null : await currentUser();
     if (!open) {
       if (action === 'auth.me') return NextResponse.json({ data: user });

@@ -29,23 +29,6 @@ const _svc = {
     setSessionCookie({ id: u.id, pw_hash: h });
     return true;
   },
-  // forgot password: needs ADMIN_RESET_KEY (set in the host's environment variables)
-  'auth.forgot': async (a: { key: string; username?: string; password: string }) => {
-    const key = process.env.ADMIN_RESET_KEY || '';
-    if (!key) throw new Error('មិនទាន់កំណត់ ADMIN_RESET_KEY ក្នុង Environment Variables (Vercel) ទេ');
-    const x = Buffer.from(String(a.key || '')), y = Buffer.from(key);
-    if (x.length !== y.length || !crypto.timingSafeEqual(x, y)) { await sleep(900); throw new Error('កូដសង្គ្រោះ (ADMIN_RESET_KEY) មិនត្រឹមត្រូវ'); }
-    if (String(a.password || '').length < 4) throw new Error('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៤ តួ');
-    await ensureAdmin();
-    const un = String(a.username || 'admin').trim().toLowerCase() || 'admin';
-    const u = await q1(`SELECT * FROM users WHERE lower(username)=$1`, [un]);
-    const h = hashPassword(a.password);
-    if (u) await q(`UPDATE users SET pw_hash=$2, active=true, must_change=false ${un === 'admin' ? ", role='admin'" : ''} WHERE id=$1`, [u.id, h]);
-    else if (un === 'admin') await q(`INSERT INTO users(username,name,pw_hash,role) VALUES('admin','អ្នកគ្រប់គ្រង',$1,'admin')`, [h]);
-    else throw new Error('រកមិនឃើញឈ្មោះអ្នកប្រើនេះ');
-    resetAdminCheck();
-    return true;
-  },
 
   'users.list': async () => q(`SELECT id,username,name,role,active,must_change,created_at::text,last_login::text FROM users ORDER BY id`),
   'users.save': async (a: any, me?: SessionUser) => {
@@ -93,7 +76,7 @@ const _svc = {
   },
 };
 
-const MUT = new Set(['auth.changePassword', 'auth.forgot', 'users.save', 'users.delete', 'roles.save']);
+const MUT = new Set(['auth.changePassword', 'users.save', 'users.delete', 'roles.save']);
 export const usersSvc: Record<string, (a: any, u?: SessionUser) => Promise<any>> = Object.fromEntries(
   Object.entries(_svc).map(([k, f]) => [k, MUT.has(k) ? async (a: any, u?: SessionUser) => { const r = await (f as any)(a, u); clearAuthCache(); return r; } : f]),
 ) as any;

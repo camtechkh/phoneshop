@@ -33,7 +33,6 @@ export default function Login() {
         </div>
         {err ? <div className="mb-3 rounded-lg bg-rose-50 p-2 text-center text-rose-700">{err}</div> : null}
         <button disabled={busy || !u || !p} className="btn btn-blue w-full !py-2.5">ចូលប្រើ</button>
-        <div className="mt-3 text-center"><Link href="/forgot" className="text-sky-700 underline">ភ្លេចពាក្យសម្ងាត់?</Link></div>
         <div className="mt-3 rounded-lg bg-slate-50 p-2 text-center text-sm text-slate-500">លើកដំបូង៖ ឈ្មោះ <b>admin</b> · ពាក្យសម្ងាត់ <b>admin</b></div>
       </form>
     </div>
