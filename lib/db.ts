@@ -8,9 +8,17 @@ types.setTypeParser(20, (v: string) => parseInt(v, 10));
 
 const g = globalThis as unknown as { __pool?: Pool; __ready?: Promise<void> };
 
+export function dbUrl(): string {
+  const e = process.env;
+  const u = e.DATABASE_URL || e.POSTGRES_URL || e.POSTGRES_PRISMA_URL || e.DATABASE_URL_UNPOOLED || e.POSTGRES_URL_NON_POOLING || '';
+  if (u) return u;
+  const k = Object.keys(e).find((x) => /(DATABASE_URL|POSTGRES_URL)$/.test(x) && e[x]);
+  return k ? String(e[k]) : '';
+}
+
 function makePool() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL មិនទាន់កំណត់ (សូមដាក់ក្នុង Environment Variables)');
+  const url = dbUrl();
+  if (!url) throw new Error('DATABASE_URL មិនទាន់កំណត់ (សូមដាក់ក្នុង Environment Variables ហើយ Redeploy)');
   const local = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,

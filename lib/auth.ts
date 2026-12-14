@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { q1 } from './db';
 
 export const COOKIE = 'ps_session';
-const secret = () => process.env.SESSION_SECRET || crypto.createHash('sha256').update(process.env.DATABASE_URL || 'phoneshop').digest('hex');
+const secret = () => process.env.SESSION_SECRET || crypto.createHash('sha256').update((process.env.DATABASE_URL || process.env.POSTGRES_URL || 'phoneshop')).digest('hex');
 
 export function hashPin(pin: string) {
   return crypto.createHash('sha256').update('phoneshop:' + pin).digest('hex');
