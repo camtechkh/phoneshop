@@ -1,0 +1,136 @@
+import { q, q1, tx } from '../db';
+import { r2, todayStr } from '../util';
+
+const STOCK_SQL = `
+SELECT p.*,
+  COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
+  COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
+  COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty
+FROM products p`;
+
+export function stockStatus(stock: number, min: number) {
+  if (stock <= 0) return 'អស់ស្ដុក';
+  if (stock <= min) return 'ជិតអស់';
+  return 'គ្រប់គ្រាន់';
+}
+
+export async function productsWithStock(where = '', params: any[] = []) {
+  const rows = await q(`${STOCK_SQL} ${where} ORDER BY p.code`, params);
+  return rows.map((r) => {
+    const stock = r2(r.in_qty - r.sold_qty - r.out_qty);
+    return { ...r, stock, status: stockStatus(stock, r.min_stock), value_cost: r2(stock * r.cost), value_sale: r2(stock * r.price) };
+  });
+}
+
+function need(v: any, msg: string) {
+  if (v === undefined || v === null || String(v).trim() === '') throw new Error(msg);
+}
+
+export const stock = {
+  'products.list': async () => productsWithStock(),
+  'products.get': async (a: { code: string }) => (await productsWithStock('WHERE p.code=$1', [a.code]))[0] || null,
+  'products.nextCode': async () => {
+    const r = await q(`SELECT code FROM products WHERE code ~ '^P[0-9]+$' ORDER BY length(code) DESC, code DESC LIMIT 1`);
+    const n = r[0] ? parseInt(r[0].code.slice(1), 10) + 1 : 1;
+    return 'P' + String(n).padStart(3, '0');
+  },
+  'products.save': async (a: any) => {
+    need(a.code, 'សូមបញ្ចូលលេខកូដ'); need(a.name, 'សូមបញ្ចូលឈ្មោះទំនិញ');
+    const code = String(a.code).trim();
+    const vals = [code, String(a.name).trim(), a.brand || '', a.category || '', a.model || '', a.unit || 'គ្រឿង', Number(a.cost) || 0, Number(a.price) || 0,
+      Number(a.wholesale) || 0, Number(a.min_stock) || 0, a.color || '', Number(a.warranty) || 0, !!a.track_imei, a.note || ''];
+    if (a.isNew) {
+      if (await q1(`SELECT 1 FROM products WHERE code=$1`, [code])) throw new Error('លេខកូដនេះមានរួចហើយ');
+      await q(`INSERT INTO products(code,name,brand,category,model,unit,cost,price,wholesale,min_stock,color,warranty,track_imei,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, vals);
+    } else {
+      await q(`UPDATE products SET name=$2,brand=$3,category=$4,model=$5,unit=$6,cost=$7,price=$8,wholesale=$9,min_stock=$10,color=$11,warranty=$12,track_imei=$13,note=$14 WHERE code=$1`, vals);
+      await q(`UPDATE invoice_lines SET name=$2 WHERE code=$1 AND false`, [code, a.name]);
+    }
+    return true;
+  },
+  'products.delete': async (a: { code: string }) => {
+    const u = await q1(`SELECT (SELECT count(*) FROM invoice_lines WHERE code=$1)+(SELECT count(*) FROM stock_out WHERE code=$1)+(SELECT count(*) FROM devices WHERE product_code=$1) c`, [a.code]);
+    if (u.c > 0) throw new Error('មិនអាចលុបបាន ព្រោះទំនិញនេះមានប្រតិបត្តិការរួចហើយ');
+    await q(`DELETE FROM products WHERE code=$1`, [a.code]);
+    return true;
+  },
+  'devices.list': async (a?: { code?: string; status?: string; q?: string }) => {
+    const w: string[] = []; const p: any[] = [];
+    if (a?.code) { p.push(a.code); w.push(`d.product_code=$${p.length}`); }
+    if (a?.status) { p.push(a.status); w.push(`d.status=$${p.length}`); }
+    if (a?.q) { p.push('%' + a.q.toLowerCase() + '%'); w.push(`(lower(d.imei) LIKE $${p.length} OR lower(pr.name) LIKE $${p.length})`); }
+    return q(`SELECT d.*, pr.name AS product_name FROM devices d LEFT JOIN products pr ON pr.code=d.product_code ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY d.created_at DESC, d.imei LIMIT 2000`, p);
+  },
+  'devices.available': async (a: { code: string }) => q(`SELECT imei FROM devices WHERE product_code=$1 AND status='stock' ORDER BY imei`, [a.code]),
+  'devices.lookup': async (a: { imei: string }) => {
+    const d = await q1(`SELECT d.*, pr.name AS product_name FROM devices d LEFT JOIN products pr ON pr.code=d.product_code WHERE d.imei=$1`, [String(a.imei || '').trim()]);
+    return d;
+  },
+
+  'suppliers.list': async () => q(`SELECT s.*, COALESCE((SELECT count(*) FROM invoices i WHERE i.type='buy' AND i.party=s.name),0)::int AS invoices FROM suppliers s ORDER BY name`),
+  'suppliers.save': async (a: any) => {
+    need(a.name, 'សូមបញ្ចូលឈ្មោះអ្នកផ្គត់ផ្គង់');
+    const name = a.name.trim();
+    if (a.id) {
+      const old = await q1(`SELECT name FROM suppliers WHERE id=$1`, [a.id]);
+      await q(`UPDATE suppliers SET name=$2,phone=$3,address=$4,note=$5 WHERE id=$1`, [a.id, name, a.phone || '', a.address || '', a.note || '']);
+      if (old && old.name !== name) await q(`UPDATE invoices SET party=$2 WHERE type='buy' AND party=$1`, [old.name, name]);
+    } else {
+      if (await q1(`SELECT 1 FROM suppliers WHERE lower(name)=lower($1)`, [name])) throw new Error('អ្នកផ្គត់ផ្គង់នេះមានរួចហើយ');
+      await q(`INSERT INTO suppliers(name,phone,address,note) VALUES($1,$2,$3,$4)`, [name, a.phone || '', a.address || '', a.note || '']);
+    }
+    return true;
+  },
+  'suppliers.delete': async (a: { id: number }) => { await q(`DELETE FROM suppliers WHERE id=$1`, [a.id]); return true; },
+
+  'customers.list': async () =>
+    q(`SELECT c.*, COALESCE((SELECT count(*) FROM invoices i WHERE i.type='sale' AND i.party=c.name),0)::int AS invoices FROM customers c ORDER BY name`),
+  'customers.save': async (a: any) => {
+    need(a.name, 'សូមបញ្ចូលឈ្មោះអតិថិជន');
+    const name = a.name.trim();
+    if (a.id) {
+      const old = await q1(`SELECT name FROM customers WHERE id=$1`, [a.id]);
+      await q(`UPDATE customers SET name=$2,phone=$3,address=$4,note=$5 WHERE id=$1`, [a.id, name, a.phone || '', a.address || '', a.note || '']);
+      if (old && old.name !== name) await q(`UPDATE invoices SET party=$2 WHERE type='sale' AND party=$1`, [old.name, name]);
+    } else {
+      if (await q1(`SELECT 1 FROM customers WHERE lower(name)=lower($1)`, [name])) throw new Error('អតិថិជននេះមានរួចហើយ');
+      await q(`INSERT INTO customers(name,phone,address,note) VALUES($1,$2,$3,$4)`, [name, a.phone || '', a.address || '', a.note || '']);
+    }
+    return true;
+  },
+  'customers.delete': async (a: { id: number }) => { await q(`DELETE FROM customers WHERE id=$1`, [a.id]); return true; },
+
+  'staff.list': async () => q(`SELECT * FROM staff ORDER BY code`),
+  'staff.save': async (a: any) => {
+    need(a.name, 'សូមបញ្ចូលឈ្មោះបុគ្គលិក');
+    if (a.id) {
+      await q(`UPDATE staff SET name=$2,role=$3,phone=$4,start_date=$5,salary=$6,status=$7,note=$8 WHERE id=$1`,
+        [a.id, a.name.trim(), a.role || '', a.phone || '', a.start_date || null, Number(a.salary) || 0, a.status || 'កំពុងធ្វើការ', a.note || '']);
+    } else {
+      const r = await q1(`SELECT COALESCE(max(substr(code,2)::int),0)+1 n FROM staff WHERE code ~ '^S[0-9]+$'`);
+      await q(`INSERT INTO staff(code,name,role,phone,start_date,salary,status,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+        ['S' + String(r.n).padStart(3, '0'), a.name.trim(), a.role || '', a.phone || '', a.start_date || null, Number(a.salary) || 0, a.status || 'កំពុងធ្វើការ', a.note || '']);
+    }
+    return true;
+  },
+  'staff.delete': async (a: { id: number }) => { await q(`DELETE FROM staff WHERE id=$1`, [a.id]); return true; },
+
+  'stockout.list': async (a?: { from?: string; to?: string; type?: string }) => {
+    const p: any[] = [a?.from || '0001-01-01', a?.to || '9999-12-31']; let w = '';
+    if (a?.type) { p.push(a.type); w = ` AND type=$3`; }
+    return q(`SELECT * FROM stock_out WHERE date BETWEEN $1 AND $2 ${w} ORDER BY date DESC, id DESC`, p);
+  },
+  'stockout.add': async (a: any) => {
+    need(a.code, 'សូមជ្រើសទំនិញ');
+    const qty = Number(a.qty);
+    if (!(qty > 0)) throw new Error('ចំនួនត្រូវធំជាង 0');
+    const p = (await productsWithStock('WHERE p.code=$1', [a.code]))[0];
+    if (!p) throw new Error('រកមិនឃើញទំនិញ');
+    if (p.stock < qty && !a.force) throw new Error(`ស្ដុកមិនគ្រប់ (មាន ${p.stock})`);
+    if (p.track_imei) throw new Error('ទំនិញដែលតាមដាន IMEI ត្រូវកាត់តាមការលក់ ឬកិច្ចសន្យា');
+    await q(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [a.date || todayStr(), a.type || 'ផ្សេងៗ', a.ref || '', p.code, p.name, qty, p.cost, a.price !== undefined && a.price !== '' ? Number(a.price) : p.price, a.staff || '', a.note || '']);
+    return true;
+  },
+  'stockout.delete': async (a: { id: number }) => { await q(`DELETE FROM stock_out WHERE id=$1`, [a.id]); return true; },
+};

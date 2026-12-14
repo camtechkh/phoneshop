@@ -1,0 +1,67 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/client';
+import { fd, todayStr } from '@/lib/util';
+
+type P = { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: string[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean };
+const HC = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties;
+
+export default function PrintTable() {
+  const [p, setP] = useState<P | null>(null);
+  const [s, setS] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try { setP(JSON.parse(sessionStorage.getItem('ps_print_table') || 'null')); } catch { /* */ }
+    api('settings.get', {}).then(setS).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (p && s.shop_name) setTimeout(() => window.print(), 400);
+  }, [p, s.shop_name]);
+  if (!p) return <div className="p-8 text-center text-slate-500">មិនមានទិន្នន័យសម្រាប់បោះពុម្ព</div>;
+  const size = (p.paper || 'A4') + (p.landscape ? ' landscape' : '');
+  const fs = p.cols.length > 10 ? 10 : p.cols.length > 7 ? 11 : 12.5;
+  return (
+    <div className="mx-auto bg-white p-4 text-black" style={{ maxWidth: p.landscape ? '297mm' : '210mm' }}>
+      <style>{`@page { size: ${size}; margin: 12mm; } body{background:#fff}`}</style>
+      <div className="no-print mb-3 flex justify-end gap-2">
+        <button className="btn btn-blue" onClick={() => window.print()}>🖨 បោះពុម្ព / រក្សាទុក PDF</button>
+        <button className="btn btn-light" onClick={() => window.close()}>បិទ</button>
+      </div>
+      <div className="mb-3 flex items-center gap-3 border-b-2 border-brand pb-2">
+        {s.logo ? <img src={s.logo} alt="" className="h-14 w-14 object-contain" /> : null}
+        <div className="flex-1">
+          <div className="font-moul text-base text-brand-dark">{s.shop_name}</div>
+          <div className="text-xs text-slate-600">{s.address} {s.phone ? '· ' + s.phone : ''}</div>
+        </div>
+        <div className="text-right text-xs text-slate-500">កាលបរិច្ឆេទ៖ {fd(todayStr())}</div>
+      </div>
+      <h1 className="font-moul mb-1 text-center text-base">{p.title}</h1>
+      {p.sub ? <div className="mb-2 text-center text-xs text-slate-600">{p.sub}</div> : null}
+      <table className="w-full border-collapse" style={{ fontSize: fs }}>
+        <thead>
+          <tr>
+            <th className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>ល.រ</th>
+            {p.cols.map((c, i) => <th key={i} className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {p.rows.map((r, i) => (
+            <tr key={i} style={{ breakInside: 'avoid' }}>
+              <td className="border border-slate-300 px-1.5 py-0.5 text-center">{i + 1}</td>
+              {r.map((v, j) => <td key={j} className={`border border-slate-300 px-1.5 py-0.5 ${p.align?.[j] === 'r' ? 'text-right' : p.align?.[j] === 'c' ? 'text-center' : ''}`}>{String(v ?? '')}</td>)}
+            </tr>
+          ))}
+          {p.foot ? (
+            <tr className="font-bold" style={{ background: '#e8f1f8', ...HC }}>
+              <td className="border border-slate-400 px-1.5 py-1" />
+              {p.foot.map((v, j) => <td key={j} className={`border border-slate-400 px-1.5 py-1 ${p.align?.[j] === 'r' ? 'text-right' : ''}`}>{String(v ?? '')}</td>)}
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+      <div className="mt-8 grid grid-cols-3 text-center text-xs text-slate-600" style={{ breakInside: 'avoid' }}>
+        <div>អ្នករៀបចំ<div className="mt-10">........................</div></div><div />
+        <div>អ្នកត្រួតពិនិត្យ<div className="mt-10">........................</div></div>
+      </div>
+    </div>
+  );
+}

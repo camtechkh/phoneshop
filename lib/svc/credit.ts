@@ -1,0 +1,240 @@
+import { q, q1, tx, nextCode } from '../db';
+import { r2, todayStr, addMonths, schedStatus, diffDays, addDays, periodRange } from '../util';
+import { productsWithStock } from './stock';
+
+const CT_SUM = `
+SELECT c.*,
+  (c.price - c.down) AS principal,
+  COALESCE(s.paid,0) AS paid_sched,
+  (c.total - COALESCE(s.paid,0)) AS remain,
+  COALESCE(s.late,0)::int AS late_n,
+  s.next_due
+FROM contracts c
+LEFT JOIN (
+  SELECT contract, SUM(paid) paid,
+    count(*) FILTER (WHERE amount-paid>0.005 AND due < $1::date) late,
+    min(due) FILTER (WHERE amount-paid>0.005) next_due
+  FROM schedule GROUP BY contract) s ON s.contract=c.code`;
+
+function ctShape(r: any) {
+  const remain = Math.max(0, r2(r.remain));
+  const paid = r2(r.paid_sched);
+  let status = 'កំពុងបង់';
+  if (remain <= 0.005) status = 'បញ្ចប់';
+  else if (r.late_n > 0) status = 'យឺត';
+  return { ...r, remain, paid, principal: r2(r.principal), monthly: r2(r.total / Math.max(1, r.months)), status };
+}
+
+async function incomeRow(c: any, date: string, category: string, description: string, amount: number, source: string, ref: string, method = '') {
+  if (amount <= 0) return;
+  await c.query(`INSERT INTO income(date,category,description,amount,method,source,ref) VALUES($1,$2,$3,$4,$5,$6,$7)`, [date, category, description, amount, method, source, ref]);
+}
+
+export async function listContracts(a: any = {}) {
+  const today = todayStr();
+  const [f, t] = periodRange(a.period || 'all', a.from, a.to, today);
+  const rows = (await q(`SELECT * FROM (${CT_SUM}) x WHERE date BETWEEN $2 AND $3 ORDER BY date DESC, code DESC`, [today, f, t])).map(ctShape);
+  let out = rows;
+  if (a.status) out = out.filter((r) => r.status === a.status);
+  if (a.q) out = out.filter((r) => `${r.code} ${r.customer} ${r.phone} ${r.imei} ${r.product_name} ${r.guarantor}`.toLowerCase().includes(String(a.q).toLowerCase()));
+  return out;
+}
+
+export const credit = {
+  'contracts.list': listContracts,
+  'contracts.get': async (a: { code: string }) => {
+    const today = todayStr();
+    const r = await q1(`SELECT * FROM (${CT_SUM}) x WHERE code=$2`, [today, a.code]);
+    if (!r) throw new Error('រកមិនឃើញកិច្ចសន្យា');
+    const sch = await q(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no`, [a.code]);
+    const s = await q1(`SELECT key,value FROM settings WHERE key='grace_days'`);
+    const p = await q1(`SELECT value FROM settings WHERE key='penalty_pct'`);
+    return {
+      ...ctShape(r),
+      grace_days: Number(s?.value ?? 3), penalty_pct: Number(p?.value ?? 5),
+      schedule: sch.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.amount - x.paid > 0.005 && x.due < today ? diffDays(today, x.due) : 0 })),
+    };
+  },
+  'contracts.create': async (a: any) => {
+    const customer = String(a.customer || '').trim();
+    if (!customer || !String(a.phone || '').trim() || !a.product_code) throw new Error('សូមបំពេញ ឈ្មោះ ទូរស័ព្ទ និងទំនិញ');
+    const months = Math.round(Number(a.months));
+    if (!(months >= 1 && months <= 60)) throw new Error('ចំនួនខែត្រូវនៅចន្លោះ 1 ដល់ 60');
+    const price = Number(a.price), down = Number(a.down) || 0, rate = Number(a.rate_pct) || 0;
+    if (!(price > 0) || down < 0 || down >= price) throw new Error('ប្រាក់កក់ត្រូវតិចជាងតម្លៃលក់');
+    if (rate < 0 || rate > 100) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
+    const prod = (await productsWithStock('WHERE p.code=$1', [a.product_code]))[0];
+    if (!prod) throw new Error('រកមិនឃើញទំនិញ');
+    const imei = String(a.imei || '').trim();
+    if (prod.track_imei && !imei) throw new Error('ទំនិញនេះត្រូវមាន IMEI / Serial');
+    const date = a.date || todayStr();
+    const first = a.first_date || addMonths(date, 1);
+    return tx(async (c) => {
+      if (imei) {
+        if ((await c.query(`SELECT 1 FROM contracts WHERE imei=$1`, [imei])).rows[0]) throw new Error('IMEI / Serial នេះមានក្នុងកិច្ចសន្យាមួយផ្សេងរួចហើយ');
+        const d = (await c.query(`SELECT * FROM devices WHERE imei=$1 FOR UPDATE`, [imei])).rows[0];
+        if (prod.track_imei || d) {
+          if (!d) throw new Error('IMEI នេះមិនមានក្នុងស្ដុកទេ');
+          if (d.product_code !== prod.code) throw new Error('IMEI នេះមិនមែនជារបស់ទំនិញដែលបានជ្រើសទេ');
+          if (d.status !== 'stock') throw new Error('IMEI នេះត្រូវបានលក់រួចហើយ');
+        }
+      }
+      if (!prod.track_imei && prod.stock < 1 && !a.force) throw new Error('ស្ដុកទំនិញនេះអស់ហើយ');
+      const code = await nextCode(c, 'CT', 'CT-', 4);
+      const total = r2((price - down) * (1 + (rate / 100) * months));
+      await c.query(
+        `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '']);
+      const mo = r2(total / months);
+      let left = total;
+      for (let i = 1; i <= months; i++) {
+        const amt = i === months ? r2(left) : mo;
+        left = r2(left - amt);
+        await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [code, i, addMonths(first, i - 1), amt]);
+      }
+      if (imei && (await c.query(`SELECT 1 FROM devices WHERE imei=$1`, [imei])).rows[0])
+        await c.query(`UPDATE devices SET status='sold', contract=$2 WHERE imei=$1`, [imei, code]);
+      await c.query(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,'បង់រំលោះ',$2,$3,$4,1,$5,$6,$7,$8)`,
+        [date, code, prod.code, prod.name, prod.cost, price, a.staff || '', customer]);
+      await incomeRow(c, date, 'បង់រំលោះ', `${code} ${customer} (ប្រាក់កក់)`, down, 'inst', code);
+      await c.query(`INSERT INTO customers(name,phone,address) VALUES($1,$2,$3) ON CONFLICT(name) DO NOTHING`, [customer, String(a.phone).trim(), a.address || '']);
+      return { code, total, monthly: mo };
+    });
+  },
+  'contracts.update': async (a: any) => {
+    await q(`UPDATE contracts SET customer=$2,phone=$3,id_no=$4,address=$5,guarantor=$6,g_phone=$7,staff=$8,note=$9 WHERE code=$1`,
+      [a.code, a.customer, a.phone || '', a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', a.staff || '', a.note || '']);
+    return true;
+  },
+  'contracts.delete': async (a: { code: string }) => {
+    await tx(async (c) => {
+      await c.query(`UPDATE devices SET status='stock', contract='' WHERE contract=$1`, [a.code]);
+      await c.query(`DELETE FROM stock_out WHERE ref=$1 AND type='បង់រំលោះ'`, [a.code]);
+      await c.query(`DELETE FROM income WHERE source='inst' AND ref=$1`, [a.code]);
+      await c.query(`DELETE FROM contracts WHERE code=$1`, [a.code]);
+    });
+    return true;
+  },
+  'contracts.pay': async (a: { code: string; amount: number; date?: string; method?: string }) => {
+    return tx(async (c) => {
+      const ct = (await c.query(`SELECT * FROM contracts WHERE code=$1`, [a.code])).rows[0];
+      if (!ct) throw new Error('រកមិនឃើញកិច្ចសន្យា');
+      const rows = (await c.query(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no FOR UPDATE`, [a.code])).rows;
+      const remain = r2(rows.reduce((s, x) => s + (x.amount - x.paid), 0));
+      const amt = r2(Number(a.amount));
+      if (!(amt > 0) || amt > remain + 0.005) throw new Error(`ចំនួនមិនត្រឹមត្រូវ (នៅខ្វះ ${remain.toFixed(2)})`);
+      const date = a.date || todayStr();
+      let left = amt;
+      for (const x of rows) {
+        const take = Math.min(left, r2(x.amount - x.paid));
+        if (take > 0.005) {
+          await c.query(`UPDATE schedule SET paid=$2, paid_date=$3 WHERE id=$1`, [x.id, r2(x.paid + take), date]);
+          left = r2(left - take);
+          if (left <= 0.005) break;
+        }
+      }
+      await incomeRow(c, date, 'បង់រំលោះ', `${a.code} ${ct.customer}`, amt, 'inst', a.code, a.method || '');
+      return { paid: amt, remain: r2(remain - amt) };
+    });
+  },
+  // monthly schedule rows (all contracts)
+  'schedule.list': async (a: any = {}) => {
+    const today = todayStr();
+    const [f, t] = periodRange(a.period || 'all', a.from, a.to, today);
+    const rows = await q(
+      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff FROM schedule s JOIN contracts c ON c.code=s.contract
+       WHERE s.due BETWEEN $1 AND $2 ORDER BY s.due, s.contract, s.no`, [f, t]);
+    let out = rows.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.amount - x.paid > 0.005 && x.due < today ? diffDays(today, x.due) : 0 }));
+    if (a.status) out = out.filter((r) => r.status === a.status);
+    if (a.q) out = out.filter((r) => `${r.contract} ${r.customer} ${r.phone}`.toLowerCase().includes(String(a.q).toLowerCase()));
+    return out;
+  },
+  // collection list: unpaid rows by due window
+  'collect.list': async (a: any = {}) => {
+    const today = todayStr();
+    let f = '0001-01-01', t = '9999-12-31';
+    switch (a.period) {
+      case 'today': f = t = today; break;
+      case 'week': f = today; t = addDays(today, 6); break;
+      case 'month': f = today.slice(0, 8) + '01'; t = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).toISOString().slice(0, 10); break;
+      case 'late': t = addDays(today, -1); break;
+      case 'range': f = a.from || f; t = a.to || t; break;
+    }
+    const rows = await q(
+      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff FROM schedule s JOIN contracts c ON c.code=s.contract
+       WHERE s.amount-s.paid>0.005 AND s.due BETWEEN $1 AND $2 ORDER BY s.due, s.contract, s.no`, [f, t]);
+    let out = rows.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.due < today ? diffDays(today, x.due) : 0 }));
+    if (a.status) out = out.filter((r) => r.status === a.status);
+    if (a.q) out = out.filter((r) => `${r.contract} ${r.customer} ${r.phone} ${r.g_phone} ${r.staff}`.toLowerCase().includes(String(a.q).toLowerCase()));
+    return out;
+  },
+
+  // ---- repairs
+  'repairs.list': async (a: any = {}) => {
+    const [f, t] = periodRange(a.period || 'all', a.from, a.to);
+    const rows = await q(
+      `SELECT r.*, COALESCE((SELECT SUM(s.qty*s.price) FROM stock_out s WHERE s.type='ជួសជុល' AND s.ref=r.code),0) AS parts
+       FROM repairs r WHERE r.date BETWEEN $1 AND $2 ORDER BY r.date DESC, r.code DESC`, [f, t]);
+    let out = rows.map((r) => ({ ...r, parts: r2(r.parts), total: r2(r.labor + r.parts), left: r2(r.labor + r.parts - r.paid) }));
+    if (a.status) out = out.filter((r) => r.status === a.status);
+    if (a.q) out = out.filter((r) => `${r.code} ${r.customer} ${r.phone} ${r.device} ${r.imei} ${r.issue}`.toLowerCase().includes(String(a.q).toLowerCase()));
+    return out;
+  },
+  'repairs.save': async (a: any) => {
+    if (!String(a.customer || '').trim()) throw new Error('សូមបញ្ចូលឈ្មោះអតិថិជន');
+    return tx(async (c) => {
+      let code = a.code;
+      const vals = [a.date || todayStr(), a.customer.trim(), a.phone || '', a.device || '', a.imei || '', a.issue || '', Number(a.labor) || 0, Number(a.paid) || 0,
+        a.status || 'កំពុងជួសជុល', a.date_out || null, a.tech || '', a.note || ''];
+      if (a.isNew || !code) {
+        code = await nextCode(c, 'RP', 'RP-', 4);
+        await c.query(`INSERT INTO repairs(code,date,customer,phone,device,imei,issue,labor,paid,status,date_out,tech,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [code, ...vals]);
+      } else {
+        await c.query(`UPDATE repairs SET date=$2,customer=$3,phone=$4,device=$5,imei=$6,issue=$7,labor=$8,paid=$9,status=$10,date_out=$11,tech=$12,note=$13 WHERE code=$1`, [code, ...vals]);
+      }
+      await syncRepairIncome(c, code);
+      return { code };
+    });
+  },
+  'repairs.delete': async (a: { code: string }) => {
+    await tx(async (c) => {
+      await c.query(`DELETE FROM income WHERE source='repair' AND ref=$1`, [a.code]);
+      await c.query(`DELETE FROM stock_out WHERE type='ជួសជុល' AND ref=$1`, [a.code]);
+      await c.query(`DELETE FROM repairs WHERE code=$1`, [a.code]);
+    });
+    return true;
+  },
+  'repairs.pay': async (a: { code: string; amount: number; date?: string }) => {
+    return tx(async (c) => {
+      const r = (await c.query(`SELECT * FROM repairs WHERE code=$1 FOR UPDATE`, [a.code])).rows[0];
+      if (!r) throw new Error('រកមិនឃើញការជួសជុល');
+      await c.query(`UPDATE repairs SET paid=paid+$2 WHERE code=$1`, [a.code, Number(a.amount)]);
+      await syncRepairIncome(c, a.code, a.date);
+      return true;
+    });
+  },
+  'repairs.addPart': async (a: { code: string; product_code: string; qty: number; price?: number; staff?: string }) => {
+    const p = (await productsWithStock('WHERE p.code=$1', [a.product_code]))[0];
+    if (!p) throw new Error('រកមិនឃើញទំនិញ');
+    const qty = Number(a.qty);
+    if (!(qty > 0)) throw new Error('ចំនួនត្រូវធំជាង 0');
+    if (p.stock < qty) throw new Error(`ស្ដុកមិនគ្រប់ (មាន ${p.stock})`);
+    await q(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,'ជួសជុល',$2,$3,$4,$5,$6,$7,$8,'')`,
+      [todayStr(), a.code, p.code, p.name, qty, p.cost, a.price !== undefined && a.price !== null ? Number(a.price) : p.price, a.staff || '']);
+    return true;
+  },
+  'repairs.parts': async (a: { code: string }) => q(`SELECT * FROM stock_out WHERE type='ជួសជុល' AND ref=$1 ORDER BY id`, [a.code]),
+};
+
+async function syncRepairIncome(c: any, code: string, date?: string) {
+  const r = (await c.query(`SELECT paid, customer FROM repairs WHERE code=$1`, [code])).rows[0];
+  const posted = (await c.query(`SELECT COALESCE(SUM(amount),0) s FROM income WHERE source='repair' AND ref=$1`, [code])).rows[0].s;
+  const diff = r2(r.paid - posted);
+  if (diff > 0.005) await incomeRow(c, date || todayStr(), 'ជួសជុល', `${code} ${r.customer}`, diff, 'repair', code);
+  else if (diff < -0.005) {
+    // paid was reduced: remove auto income rows and re-post once
+    await c.query(`DELETE FROM income WHERE source='repair' AND ref=$1`, [code]);
+    await incomeRow(c, date || todayStr(), 'ជួសជុល', `${code} ${r.customer}`, r.paid, 'repair', code);
+  }
+}
