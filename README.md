@@ -36,3 +36,15 @@ npm run dev                  # http://localhost:3000
 
 ## កំណត់សម្គាល់
 - ព្រីន/PDF៖ Browser បើកផ្ទាំងថ្មី ហើយបង្ហាញប្រអប់ព្រីន (ជ្រើស "Save as PDF" ដើម្បីរក្សាទុក)។ Excel ទាញយកជាឯកសារ .xlsx។
+
+## Hooks សំខាន់ៗ (`lib/hooks.ts`, `lib/client.ts`)
+- `useData(action, arg)` — ទាញទិន្នន័យ + loading/error/reload
+- `useAction(action, okMsg)` — ហៅ RPC មាន busy ការពារចុចពីរដង + toast
+- `useCan()` / `useMe()` — សិទ្ធិ និងអ្នកប្រើបច្ចុប្បន្ន
+- `useSettings()` — settings, lists, reload
+- `useSelection(rows, keyOf)` — ធីករើសជួរ (លុបច្រើន)
+- `useDebounce(value, ms)` — ពន្យារការស្វែងរក
+- `useLocalStorage(key, init)` — រក្សាតម្លៃក្នុង browser
+- `useDisclosure()` — បើក/បិទ modal
+- `useMoney()` — ទ្រង់ទ្រាយ $ / ៛ តាមអត្រា
+- `useOnline()` — ស្ថានភាពអ៊ីនធឺណិត
