@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, memo, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, toast, useData } from '@/lib/client';
 import { Modal, Field, Toasts } from './ui';
 import { pathModule, roleLabel } from '@/lib/perm';
@@ -33,6 +33,33 @@ const NAV: { g: string; icon: string; items: NavItem[] }[] = [
   { g: 'ការកំណត់', icon: '⚙', items: [{ href: '/staff', label: 'បុគ្គលិក', icon: '🧑' }, { href: '/users', label: 'អ្នកប្រើ & សិទ្ធិ', icon: '🔑' }, { href: '/settings', label: 'ការកំណត់', icon: '⚙' }] },
 ];
 
+const Clock = memo(function Clock() {
+  const [now, setNow] = useState('');
+  useEffect(() => {
+    const t = () => setNow(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Phnom_Penh', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''));
+    t(); const i = setInterval(t, 20000); return () => clearInterval(i);
+  }, []);
+  return <div className="hidden text-sm tabular-nums sm:block">{now}</div>;
+});
+
+function PasswordModal({ user, onClose }: { user: SessionUser; onClose: () => void }) {
+  const router = useRouter();
+  const [pw, setPw] = useState({ old: '', a: '', b: '' });
+  return (
+    <Modal title="ប្ដូរពាក្យសម្ងាត់" onClose={onClose} footer={<><button className="btn btn-light" onClick={onClose}>បោះបង់</button><button className="btn btn-green" onClick={async () => {
+      if (pw.a !== pw.b) return toast('ពាក្យសម្ងាត់ថ្មីទាំងពីរមិនដូចគ្នា', 'err');
+      try { await api('auth.changePassword', { old: pw.old, password: pw.a }); toast('បានប្ដូរពាក្យសម្ងាត់'); onClose(); router.refresh(); } catch (e: any) { toast(e.message, 'err'); }
+    }}>រក្សាទុក</button></>}>
+      <div className="mb-2 text-slate-600">គណនី៖ <b>{user.username}</b> ({user.name})</div>
+      <div className="space-y-3">
+        <Field label="ពាក្យសម្ងាត់ចាស់"><input type="password" autoFocus autoComplete="current-password" className="inp" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
+        <Field label="ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៤ តួ)"><input type="password" autoComplete="new-password" className="inp" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
+        <Field label="វាយម្ដងទៀត"><input type="password" autoComplete="new-password" className="inp" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
 function Chevron({ open }: { open: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 opacity-70 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}><path d="M9 6l6 6-6 6" /></svg>
@@ -42,21 +69,20 @@ function Chevron({ open }: { open: boolean }) {
 export default function Shell({ children, user }: { children: ReactNode; user: SessionUser }) {
   const path = usePathname();
   const router = useRouter();
-  const { data: s, reload } = useData<Settings>('settings.get', {});
-  const { data: lists, reload: reloadLists } = useData<Record<string, string[]>>('lists.get', {});
+  const { data: boot, reload: reloadBoot } = useData<{ settings: Settings; lists: Record<string, string[]> }>('app.boot', {});
+  const s = boot?.settings;
+  const lists = boot?.lists;
+  const reload = reloadBoot;
+  const reloadLists = reloadBoot;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [side, setSide] = useState(false);
-  const [pw, setPw] = useState<null | { old: string; a: string; b: string }>(null);
+  const [pwOpen, setPwOpen] = useState(false);
   const can = (m: string) => user.perms.includes(m);
   const nav = NAV.map((n) => ({ ...n, items: n.items.filter((i) => can(pathModule(i.href) || 'dashboard')) })).filter((n) => n.items.length);
+  const ctx = useMemo(() => ({ s: s || {}, reload, lists: lists || {}, reloadLists, me: user, can }), [s, lists, reload, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const mod = pathModule(path);
   const denied = !!mod && !can(mod);
   useEffect(() => { try { const z = localStorage.getItem('ps_size'); if (z) document.documentElement.style.fontSize = z + 'px'; } catch { /* */ } }, []);
-  const [now, setNow] = useState('');
-  useEffect(() => {
-    const t = () => setNow(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Phnom_Penh', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(',', ''));
-    t(); const i = setInterval(t, 1000); return () => clearInterval(i);
-  }, []);
   useEffect(() => {
     const g = nav.find((n) => n.items.some((i) => path === i.href || (i.href !== '/' && path.startsWith(i.href + '/'))));
     if (g) setOpen((o) => ({ ...o, [g.g]: true }));
@@ -65,7 +91,7 @@ export default function Shell({ children, user }: { children: ReactNode; user: S
   const active = (h: string) => path === h;
   const logout = async () => { await api('auth.logout'); router.push('/login'); router.refresh(); };
   return (
-    <Ctx.Provider value={{ s: s || {}, reload, lists: lists || {}, reloadLists, me: user, can }}>
+    <Ctx.Provider value={ctx}>
       <div className="flex min-h-screen">
         {side ? <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSide(false)} /> : null}
         <aside className={`fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto bg-[#1b3f63] text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 no-print ${side ? 'translate-x-0' : '-translate-x-full'}`}>
@@ -100,14 +126,14 @@ export default function Shell({ children, user }: { children: ReactNode; user: S
               <div className="font-head text-sm sm:text-base">{s?.shop_name || ''}</div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="hidden text-sm tabular-nums sm:block">{now}</div>
-              <button onClick={() => setPw({ old: '', a: '', b: '' })} className="rounded-lg bg-white/15 px-3 py-1 text-left text-sm leading-tight hover:bg-white/25" title="ប្ដូរពាក្យសម្ងាត់">
+              <Clock />
+              <button onClick={() => setPwOpen(true)} className="rounded-lg bg-white/15 px-3 py-1 text-left text-sm leading-tight hover:bg-white/25" title="ប្ដូរពាក្យសម្ងាត់">
                 <div className="font-medium">👤 {user.name}</div><div className="text-[0.7rem] opacity-80">{roleLabel(user.role)}</div>
               </button>
             </div>
           </header>
           <main className="p-3 sm:p-4">
-            {user.must_change ? <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 no-print"><span>⚠ អ្នកកំពុងប្រើពាក្យសម្ងាត់លំនាំដើម សូមប្ដូរជាថ្មីដើម្បីសុវត្ថិភាព</span><button className="btn btn-orange" onClick={() => setPw({ old: '', a: '', b: '' })}>ប្ដូរឥឡូវ</button></div> : null}
+            {user.must_change ? <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 no-print"><span>⚠ អ្នកកំពុងប្រើពាក្យសម្ងាត់លំនាំដើម សូមប្ដូរជាថ្មីដើម្បីសុវត្ថិភាព</span><button className="btn btn-orange" onClick={() => setPwOpen(true)}>ប្ដូរឥឡូវ</button></div> : null}
             {denied ? (
               <div className="mx-auto mt-10 max-w-md rounded-2xl bg-white p-8 text-center shadow">
                 <div className="text-5xl">🔒</div><h1 className="mt-2 text-lg text-rose-700">អ្នកគ្មានសិទ្ធិចូលទំព័រនេះទេ</h1>
@@ -118,19 +144,7 @@ export default function Shell({ children, user }: { children: ReactNode; user: S
           </main>
         </div>
       </div>
-      {pw ? (
-        <Modal title="ប្ដូរពាក្យសម្ងាត់" onClose={() => setPw(null)} footer={<><button className="btn btn-light" onClick={() => setPw(null)}>បោះបង់</button><button className="btn btn-green" onClick={async () => {
-          if (pw.a !== pw.b) return toast('ពាក្យសម្ងាត់ថ្មីទាំងពីរមិនដូចគ្នា', 'err');
-          try { await api('auth.changePassword', { old: pw.old, password: pw.a }); toast('បានប្ដូរពាក្យសម្ងាត់'); setPw(null); router.refresh(); } catch (e: any) { toast(e.message, 'err'); }
-        }}>រក្សាទុក</button></>}>
-          <div className="mb-2 text-slate-600">គណនី៖ <b>{user.username}</b> ({user.name})</div>
-          <div className="space-y-3">
-            <Field label="ពាក្យសម្ងាត់ចាស់"><input type="password" className="inp" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
-            <Field label="ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៤ តួ)"><input type="password" className="inp" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
-            <Field label="វាយម្ដងទៀត"><input type="password" className="inp" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></Field>
-          </div>
-        </Modal>
-      ) : null}
+      {pwOpen ? <PasswordModal user={user} onClose={() => setPwOpen(false)} /> : null}
       <Toasts />
     </Ctx.Provider>
   );

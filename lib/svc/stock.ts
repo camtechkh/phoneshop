@@ -6,8 +6,7 @@ SELECT p.*,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
   COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty,
-  COALESCE((SELECT thumb FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code ORDER BY m.id LIMIT 1),'') AS thumb,
-  (SELECT count(*)::int FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code) AS photos
+  /*THUMB*/ 0 AS photos
 FROM products p`;
 
 export function stockStatus(stock: number, min: number) {
@@ -16,8 +15,11 @@ export function stockStatus(stock: number, min: number) {
   return 'គ្រប់គ្រាន់';
 }
 
-export async function productsWithStock(where = '', params: any[] = []) {
-  const rows = await q(`${STOCK_SQL} ${where} ORDER BY p.code`, params);
+const THUMB_SQL = `COALESCE((SELECT thumb FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code ORDER BY m.id LIMIT 1),'') AS thumb,
+  (SELECT count(*)::int FROM images m WHERE m.owner_type='product' AND m.owner_id=p.code) AS photos`;
+export async function productsWithStock(where = '', params: any[] = [], withThumb = false) {
+  const sql = withThumb ? STOCK_SQL.replace('/*THUMB*/ 0 AS photos', THUMB_SQL) : STOCK_SQL;
+  const rows = await q(`${sql} ${where} ORDER BY p.code`, params);
   return rows.map((r) => {
     const stock = r2(r.in_qty - r.sold_qty - r.out_qty);
     return { ...r, stock, status: stockStatus(stock, r.min_stock), value_cost: r2(stock * r.cost), value_sale: r2(stock * r.price) };
@@ -29,7 +31,7 @@ function need(v: any, msg: string) {
 }
 
 export const stock = {
-  'products.list': async () => productsWithStock(),
+  'products.list': async () => productsWithStock('', [], true),
   'products.get': async (a: { code: string }) => (await productsWithStock('WHERE p.code=$1', [a.code]))[0] || null,
   'products.nextCode': async () => {
     const r = await q(`SELECT code FROM products WHERE code ~ '^P[0-9]+$' ORDER BY length(code) DESC, code DESC LIMIT 1`);

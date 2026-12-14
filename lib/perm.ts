@@ -34,7 +34,7 @@ export function pathModule(path: string): string | null {
 }
 
 // null = any logged-in user; otherwise any-of modules
-const COMMON = new Set(['products.list', 'products.get', 'products.nextCode', 'customers.list', 'suppliers.list', 'staff.list', 'lists.get', 'settings.get', 'devices.available', 'devices.lookup']);
+const COMMON = new Set(['products.list', 'products.get', 'products.nextCode', 'customers.list', 'suppliers.list', 'staff.list', 'lists.get', 'settings.get', 'app.boot', 'devices.available', 'devices.lookup']);
 const RULES: [RegExp, string[]][] = [
   [/^sales\./, ['sales']], [/^buys\./, ['buys']], [/^invoice\./, ['sales', 'buys', 'debts']], [/^payments\./, ['debts', 'sales', 'buys']], [/^debts\./, ['debts']],
   [/^history\./, ['sales']], [/^(products|devices|stockout)\./, ['stock']], [/^(suppliers|customers)\./, ['parties']],

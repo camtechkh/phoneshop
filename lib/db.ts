@@ -22,7 +22,10 @@ function makePool() {
   const local = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,
-    max: 5,
+    max: 10,
+    keepAlive: true,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000,
     ssl: local ? undefined : { rejectUnauthorized: false },
   });
 }

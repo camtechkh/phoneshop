@@ -1,13 +1,13 @@
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { q, q1 } from '../db';
-import { COOKIE, SessionUser, currentUser, ensureAdmin, hashPassword, resetAdminCheck, rolePerms, setSessionCookie, verifyPassword } from '../auth';
+import { COOKIE, SessionUser, clearAuthCache, currentUser, ensureAdmin, hashPassword, resetAdminCheck, rolePerms, setSessionCookie, verifyPassword } from '../auth';
 import { ALL_PERMS, DEFAULT_ROLE_PERMS, ROLES } from '../perm';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const need = (v: any, m: string) => { if (!String(v ?? '').trim()) throw new Error(m); };
 
-export const usersSvc = {
+const _svc = {
   'auth.login': async (a: { username: string; password: string }) => {
     await ensureAdmin();
     const un = String(a.username || '').trim().toLowerCase();
@@ -92,4 +92,9 @@ export const usersSvc = {
     return true;
   },
 };
+
+const MUT = new Set(['auth.changePassword', 'auth.forgot', 'users.save', 'users.delete', 'roles.save']);
+export const usersSvc: Record<string, (a: any, u?: SessionUser) => Promise<any>> = Object.fromEntries(
+  Object.entries(_svc).map(([k, f]) => [k, MUT.has(k) ? async (a: any, u?: SessionUser) => { const r = await (f as any)(a, u); clearAuthCache(); return r; } : f]),
+) as any;
 void currentUser;

@@ -56,6 +56,7 @@ export async function getSettings(): Promise<Record<string, string>> {
 }
 
 export const core = {
+  'app.boot': async () => ({ settings: await getSettings(), lists: await core['lists.get']() }),
   'settings.get': async () => getSettings(),
   'settings.save': async (a: Record<string, string>) => {
     const allowed = ['shop_name', 'address', 'phone', 'rate', 'grace_days', 'penalty_pct', 'logo', 'inv_footer'];

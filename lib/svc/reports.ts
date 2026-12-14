@@ -64,18 +64,24 @@ async function tradeReport(type: 'sale' | 'buy', a: any) {
 export async function closing(from: string, to: string) {
   const rate = 1;
   void rate;
-  const sales = (await listInvoices('sale', { period: 'range', from, to }));
-  const buys = (await listInvoices('buy', { period: 'range', from, to }));
-  const initPaid = async (type: string) => (await q1(`SELECT COALESCE(SUM(paid_init + paid_init_khr/NULLIF(rate,0)),0) s FROM invoices WHERE type=$1 AND date BETWEEN $2 AND $3`, [type, from, to])).s;
-  const laterPaid = async (type: string) => (await q1(`SELECT COALESCE(SUM(amount + amount_khr/NULLIF((SELECT rate FROM invoices i WHERE i.inv_no=payments.inv_no),0)),0) s FROM payments WHERE type=$1 AND date BETWEEN $2 AND $3`, [type, from, to])).s;
-  const inc = await q(`SELECT category, SUM(amount) amt, count(*)::int n FROM income WHERE date BETWEEN $1 AND $2 GROUP BY category ORDER BY 2 DESC`, [from, to]);
-  const exp = await q(`SELECT category, SUM(amount) amt, count(*)::int n FROM expense WHERE date BETWEEN $1 AND $2 GROUP BY category ORDER BY 2 DESC`, [from, to]);
-  const so = await q1(`SELECT COALESCE(SUM(qty),0) q, count(*)::int n FROM stock_out WHERE date BETWEEN $1 AND $2`, [from, to]);
+  const initPaid = (type: string) => q1(`SELECT COALESCE(SUM(paid_init + paid_init_khr/NULLIF(rate,0)),0) s FROM invoices WHERE type=$1 AND date BETWEEN $2 AND $3`, [type, from, to]);
+  const laterPaid = (type: string) => q1(`SELECT COALESCE(SUM(amount + amount_khr/NULLIF((SELECT rate FROM invoices i WHERE i.inv_no=payments.inv_no),0)),0) s FROM payments WHERE type=$1 AND date BETWEEN $2 AND $3`, [type, from, to]);
+  const [sales, buys, p1, p2, p3, p4, inc, exp, so, payDaily, incDaily, expDaily] = await Promise.all([
+    listInvoices('sale', { period: 'range', from, to }),
+    listInvoices('buy', { period: 'range', from, to }),
+    initPaid('sale'), laterPaid('sale'), initPaid('buy'), laterPaid('buy'),
+    q(`SELECT category, SUM(amount) amt, count(*)::int n FROM income WHERE date BETWEEN $1 AND $2 GROUP BY category ORDER BY 2 DESC`, [from, to]),
+    q(`SELECT category, SUM(amount) amt, count(*)::int n FROM expense WHERE date BETWEEN $1 AND $2 GROUP BY category ORDER BY 2 DESC`, [from, to]),
+    q1(`SELECT COALESCE(SUM(qty),0) q, count(*)::int n FROM stock_out WHERE date BETWEEN $1 AND $2`, [from, to]),
+    q(`SELECT date::text dt, SUM(amount + amount_khr/NULLIF((SELECT rate FROM invoices i WHERE i.inv_no=payments.inv_no),0)) a, type FROM payments WHERE date BETWEEN $1 AND $2 GROUP BY 1,3`, [from, to]),
+    q(`SELECT date::text dt, SUM(amount) a FROM income WHERE date BETWEEN $1 AND $2 GROUP BY 1`, [from, to]),
+    q(`SELECT date::text dt, SUM(amount) a FROM expense WHERE date BETWEEN $1 AND $2 GROUP BY 1`, [from, to]),
+  ]);
   const salesQty = sales.reduce((s, x) => s + x.qty, 0), buyQty = buys.reduce((s, x) => s + x.qty, 0);
   const sTotal = r2(sales.reduce((s, x) => s + x.total, 0)), bTotal = r2(buys.reduce((s, x) => s + x.total, 0));
   const sProfit = r2(sales.reduce((s, x) => s + x.profit, 0));
-  const rS1 = r2(await initPaid('sale')), rS2 = r2(await laterPaid('sale'));
-  const rB1 = r2(await initPaid('buy')), rB2 = r2(await laterPaid('buy'));
+  const rS1 = r2(p1.s), rS2 = r2(p2.s);
+  const rB1 = r2(p3.s), rB2 = r2(p4.s);
   const incTotal = r2(inc.reduce((s, x) => s + x.amt, 0)), expTotal = r2(exp.reduce((s, x) => s + x.amt, 0));
   const cashIn = r2(rS1 + rS2 + incTotal), cashOut = r2(rB1 + rB2 + expTotal);
   // daily
@@ -83,10 +89,10 @@ export async function closing(from: string, to: string) {
   const d = (k: string) => (days[k] ||= { date: k, sales: 0, sale_recv: 0, purchases: 0, buy_paid: 0, income: 0, expense: 0 });
   for (const s of sales) { d(s.date).sales += s.total; d(s.date).sale_recv += r2(s.paid_init + s.paid_init_khr / s.rate); }
   for (const s of buys) { d(s.date).purchases += s.total; d(s.date).buy_paid += r2(s.paid_init + s.paid_init_khr / s.rate); }
-  for (const r of await q(`SELECT date::text dt, SUM(amount + amount_khr/NULLIF((SELECT rate FROM invoices i WHERE i.inv_no=payments.inv_no),0)) a, type FROM payments WHERE date BETWEEN $1 AND $2 GROUP BY 1,3`, [from, to]))
+  for (const r of payDaily)
     r.type === 'sale' ? (d(r.dt).sale_recv += r.a) : (d(r.dt).buy_paid += r.a);
-  for (const r of await q(`SELECT date::text dt, SUM(amount) a FROM income WHERE date BETWEEN $1 AND $2 GROUP BY 1`, [from, to])) d(r.dt).income += r.a;
-  for (const r of await q(`SELECT date::text dt, SUM(amount) a FROM expense WHERE date BETWEEN $1 AND $2 GROUP BY 1`, [from, to])) d(r.dt).expense += r.a;
+  for (const r of incDaily) d(r.dt).income += r.a;
+  for (const r of expDaily) d(r.dt).expense += r.a;
   const daily = Object.values(days).sort((a: any, b: any) => (a.date < b.date ? 1 : -1)).map((x: any) => ({
     ...x, sales: r2(x.sales), sale_recv: r2(x.sale_recv), purchases: r2(x.purchases), buy_paid: r2(x.buy_paid), income: r2(x.income), expense: r2(x.expense),
     net: r2(x.sale_recv + x.income - x.buy_paid - x.expense),
@@ -131,22 +137,24 @@ export const reports = {
   'dash.summary': async () => {
     const today = todayStr();
     const ms = monthStart(today);
-    const sTod = await closing(today, today);
-    const sMon = await closing(ms, today);
-    const debts = (await q(`SELECT * FROM (${INV_SUM}) x`)).map((r) => ({ type: r.type, due: Math.max(0, r2(r.total - r.paid)) }));
-    const recv = r2(debts.filter((d) => d.type === 'sale').reduce((s, d) => s + d.due, 0));
-    const pay = r2(debts.filter((d) => d.type === 'buy').reduce((s, d) => s + d.due, 0));
-    const prods = await productsWithStock();
+    const start = (() => { const [y, m] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 12, 1)).toISOString().slice(0, 7); })();
+    const [sTod, sMon, debtRows, prods, due, late, repairs, ctActive, mrows, top, recent] = await Promise.all([
+      closing(today, today), closing(ms, today),
+      q(`SELECT * FROM (${INV_SUM}) x`),
+      productsWithStock(),
+      credit['collect.list']({ period: 'today' }), credit['collect.list']({ period: 'late' }),
+      q1(`SELECT count(*)::int n FROM repairs WHERE status IN ('កំពុងជួសជុល','រង់ចាំគ្រឿងបន្លាស់')`),
+      q1(`SELECT count(*)::int n FROM contracts c WHERE EXISTS(SELECT 1 FROM schedule s WHERE s.contract=c.code AND s.amount-s.paid>0.005)`),
+      q(`SELECT to_char(i.date,'YYYY-MM') m, i.type, SUM(${AMT}) a FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE i.date >= $1::date GROUP BY 1,2`, [start + '-01']),
+      q(`SELECT l.code, l.name, SUM(l.qty) qty, SUM(${AMT}) amt FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE i.type='sale' AND i.date >= $1::date GROUP BY 1,2 ORDER BY 3 DESC LIMIT 5`, [addDays(today, -29)]),
+      listInvoices('sale', {}).then((x) => x.slice(0, 8)),
+    ]);
+    const debts = debtRows.map((r: any) => ({ type: r.type, due: Math.max(0, r2(r.total - r.paid)) }));
+    const recv = r2(debts.filter((d: any) => d.type === 'sale').reduce((s: number, d: any) => s + d.due, 0));
+    const pay = r2(debts.filter((d: any) => d.type === 'buy').reduce((s: number, d: any) => s + d.due, 0));
     const low = prods.filter((p) => p.status === 'ជិតអស់').length, out = prods.filter((p) => p.status === 'អស់ស្ដុក').length;
     const stockValue = r2(prods.reduce((s, p) => s + Math.max(0, p.value_cost), 0));
-    const due = await credit['collect.list']({ period: 'today' });
-    const late = await credit['collect.list']({ period: 'late' });
-    const repairs = await q1(`SELECT count(*)::int n FROM repairs WHERE status IN ('កំពុងជួសជុល','រង់ចាំគ្រឿងបន្លាស់')`);
-    const ctActive = await q1(`SELECT count(*)::int n FROM contracts c WHERE EXISTS(SELECT 1 FROM schedule s WHERE s.contract=c.code AND s.amount-s.paid>0.005)`);
     const months: { m: string; sales: number; buys: number }[] = [];
-    const start = (() => { const [y, m] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 12, 1)).toISOString().slice(0, 7); })();
-    const mrows = await q(
-      `SELECT to_char(i.date,'YYYY-MM') m, i.type, SUM(${AMT}) a FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE i.date >= $1::date GROUP BY 1,2`, [start + '-01']);
     for (let k = 11; k >= 0; k--) {
       const [y, m] = today.split('-').map(Number);
       const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7);
@@ -156,10 +164,6 @@ export const reports = {
         buys: r2(mrows.filter((r) => r.m === key && r.type === 'buy').reduce((s, r) => s + r.a, 0)),
       });
     }
-    const top = await q(
-      `SELECT l.code, l.name, SUM(l.qty) qty, SUM(${AMT}) amt FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no
-       WHERE i.type='sale' AND i.date >= $1::date GROUP BY 1,2 ORDER BY 3 DESC LIMIT 5`, [addDays(today, -29)]);
-    const recent = (await listInvoices('sale', {})).slice(0, 8);
     return {
       today, sales_today: sTod.sales.total, sales_today_n: sTod.sales.count, sales_month: sMon.sales.total, profit_month: sMon.sales.profit,
       income_month: sMon.income_total, expense_month: sMon.expense_total, buys_month: sMon.buys.total,

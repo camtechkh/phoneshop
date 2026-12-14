@@ -19,16 +19,21 @@ export function verifyPassword(pw: string, stored: string) {
 
 export type SessionUser = { id: number; username: string; name: string; role: string; perms: string[]; must_change: boolean };
 
+let rpCache: { t: number; v: Record<string, string[]> } | null = null;
+export function clearAuthCache() { rpCache = null; userCache.clear(); }
 export async function rolePerms(): Promise<Record<string, string[]>> {
+  if (rpCache && Date.now() - rpCache.t < 20000) return rpCache.v;
   const r = await q1(`SELECT value FROM settings WHERE key='role_perms'`);
   let saved: Record<string, string[]> = {};
   try { saved = r ? JSON.parse(r.value) : {}; } catch { /* */ }
   const out: Record<string, string[]> = {};
   for (const k of Object.keys(DEFAULT_ROLE_PERMS)) out[k] = Array.isArray(saved[k]) ? saved[k].filter((p) => ALL_PERMS.includes(p)) : DEFAULT_ROLE_PERMS[k];
   out.admin = ALL_PERMS;
+  rpCache = { t: Date.now(), v: out };
   return out;
 }
 
+const userCache = new Map<number, { t: number; u: any }>();
 let adminChecked = false;
 export async function ensureAdmin() {
   if (adminChecked) return;
@@ -56,7 +61,9 @@ export async function currentUser(): Promise<SessionUser | null> {
   const id = Number(ids), exp = Number(exps);
   if (!id || !exp || exp < Date.now() || !sig) return null;
   await ensureAdmin();
-  const u = await q1(`SELECT * FROM users WHERE id=$1`, [id]);
+  let hit = userCache.get(id);
+  if (!hit || Date.now() - hit.t > 15000) { hit = { t: Date.now(), u: await q1(`SELECT * FROM users WHERE id=$1`, [id]) }; userCache.set(id, hit); }
+  const u = hit.u;
   if (!u || !u.active) return null;
   const a = Buffer.from(sig), b = Buffer.from(sign(id, exp, u.pw_hash));
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;

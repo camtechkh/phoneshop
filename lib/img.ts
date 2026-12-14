@@ -20,5 +20,5 @@ function draw(im: HTMLImageElement, max: number, q: number) {
 export async function compressImage(file: File): Promise<{ name: string; data: string; thumb: string }> {
   if (!file.type.startsWith('image/')) throw new Error('សូមជ្រើសឯកសាររូបភាពតែប៉ុណ្ណោះ');
   const im = await loadImg(file);
-  return { name: file.name, data: draw(im, 1280, 0.82), thumb: draw(im, 160, 0.7) };
+  return { name: file.name, data: draw(im, 1280, 0.82), thumb: draw(im, 96, 0.6) };
 }
