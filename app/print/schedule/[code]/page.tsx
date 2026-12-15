@@ -20,7 +20,7 @@ export default function PrintSchedule({ params }: { params: { code: string } }) 
         <div>កិច្ចសន្យា៖ <b>{c.code}</b></div><div>ថ្ងៃចុះកិច្ចសន្យា៖ {fd(c.date)}</div>
         <div>អតិថិជន៖ <b>{c.customer}</b></div><div>ទូរស័ព្ទ៖ {c.phone}</div>
         <div>ទំនិញ៖ {c.product_name}</div><div>IMEI៖ {c.imei}</div>
-        <div>តម្លៃ៖ {money(c.price)} · កក់ {money(c.down)}</div><div>ការប្រាក់៖ {c.rate_pct}% × {c.months} ខែ · សរុប {money(c.total)}</div>
+        <div>តម្លៃ៖ {money(c.price)} · កក់ {money(c.down)}</div><div>ការប្រាក់៖ {c.rate_pct}% /ខែ · បង់{c.freq_label} {c.months} ដង · សរុប {money(c.total)}</div>
       </div>
       <table className="w-full border-collapse text-[13px]">
         <thead><tr>{['លើកទី', 'ថ្ងៃកំណត់', 'ត្រូវបង់', 'បានបង់', 'ថ្ងៃបង់', 'នៅខ្វះ', 'ស្ថានភាព', 'ហត្ថលេខា'].map((h) => <th key={h} className="border border-slate-500 bg-slate-200 px-1.5 py-1" style={HC}>{h}</th>)}</tr></thead>

@@ -109,6 +109,9 @@ CREATE TABLE IF NOT EXISTS schedule(
   paid numeric NOT NULL DEFAULT 0,
   paid_date date
 );
+ALTER TABLE contracts ADD COLUMN IF NOT EXISTS freq text NOT NULL DEFAULT 'month';
+ALTER TABLE contracts ADD COLUMN IF NOT EXISTS step_days int NOT NULL DEFAULT 30;
+ALTER TABLE contracts ADD COLUMN IF NOT EXISTS skip text NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS schedule_ct ON schedule(contract, no);
 CREATE INDEX IF NOT EXISTS schedule_due ON schedule(due);
 CREATE TABLE IF NOT EXISTS repairs(

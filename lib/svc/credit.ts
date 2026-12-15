@@ -1,5 +1,5 @@
 import { q, q1, tx, nextCode } from '../db';
-import { r2, todayStr, addMonths, schedStatus, diffDays, addDays, periodRange } from '../util';
+import { r2, todayStr, addMonths, schedStatus, diffDays, addDays, periodRange, FREQS, periodDays, monthsEquiv, buildDates, freqLabel, freqUnit } from '../util';
 import { productsWithStock } from './stock';
 
 const CT_SUM = `
@@ -22,7 +22,7 @@ function ctShape(r: any) {
   let status = 'កំពុងបង់';
   if (remain <= 0.005) status = 'បញ្ចប់';
   else if (r.late_n > 0) status = 'យឺត';
-  return { ...r, remain, paid, principal: r2(r.principal), monthly: r2(r.total / Math.max(1, r.months)), status };
+  return { ...r, remain, paid, principal: r2(r.principal), monthly: r2(r.total / Math.max(1, r.months)), freq_label: freqLabel(r.freq || 'month', r.step_days), freq_unit: freqUnit(r.freq || 'month'), status };
 }
 
 async function incomeRow(c: any, date: string, category: string, description: string, amount: number, source: string, ref: string, method = '') {
@@ -59,7 +59,11 @@ export const credit = {
     const customer = String(a.customer || '').trim();
     if (!customer || !String(a.phone || '').trim() || !a.product_code) throw new Error('សូមបំពេញ ឈ្មោះ ទូរស័ព្ទ និងទំនិញ');
     const months = Math.round(Number(a.months));
-    if (!(months >= 1 && months <= 60)) throw new Error('ចំនួនខែត្រូវនៅចន្លោះ 1 ដល់ 60');
+    const freq = FREQS.some((f) => f.k === a.freq) ? String(a.freq) : 'month';
+    const step = freq === 'custom' ? Math.round(Number(a.step_days)) : periodDays(freq, 0);
+    if (freq === 'custom' && !(step >= 1 && step <= 365)) throw new Error('ចំនួនថ្ងៃក្នុងមួយដងត្រូវនៅចន្លោះ 1 ដល់ 365');
+    const skip = ['sat', 'sun', 'hol'].filter((k) => String(a.skip || '').split(',').includes(k)).join(',');
+    if (!(months >= 1 && months <= (freq === 'month' ? 60 : 400))) throw new Error(`ចំនួនដងត្រូវនៅចន្លោះ 1 ដល់ ${freq === 'month' ? 60 : 400}`);
     const price = Number(a.price), down = Number(a.down) || 0, rate = Number(a.rate_pct) || 0;
     if (!(price > 0) || down < 0 || down >= price) throw new Error('ប្រាក់កក់ត្រូវតិចជាងតម្លៃលក់');
     if (rate < 0 || rate > 100) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
@@ -68,7 +72,9 @@ export const credit = {
     const imei = String(a.imei || '').trim();
     if (prod.track_imei && !imei) throw new Error('ទំនិញនេះត្រូវមាន IMEI / Serial');
     const date = a.date || todayStr();
-    const first = a.first_date || addMonths(date, 1);
+    const first = a.first_date || (freq === 'month' ? addMonths(date, 1) : addDays(date, periodDays(freq, step)));
+    const holi = (await q1(`SELECT value FROM settings WHERE key='holidays'`))?.value || '';
+    const dates = buildDates(first, months, freq, step, skip, holi);
     return tx(async (c) => {
       if (imei) {
         if ((await c.query(`SELECT 1 FROM contracts WHERE imei=$1`, [imei])).rows[0]) throw new Error('IMEI / Serial នេះមានក្នុងកិច្ចសន្យាមួយផ្សេងរួចហើយ');
@@ -81,17 +87,17 @@ export const credit = {
       }
       if (!prod.track_imei && prod.stock < 1 && !a.force) throw new Error('ស្ដុកទំនិញនេះអស់ហើយ');
       const code = await nextCode(c, 'CT', 'CT-', 4);
-      const total = r2((price - down) * (1 + (rate / 100) * months));
+      const total = r2((price - down) * (1 + (rate / 100) * monthsEquiv(freq, step, months)));
       await c.query(
-        `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
-        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '']);
+        `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note,freq,step_days,skip)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '', freq, step, skip]);
       const mo = r2(total / months);
       let left = total;
       for (let i = 1; i <= months; i++) {
         const amt = i === months ? r2(left) : mo;
         left = r2(left - amt);
-        await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [code, i, addMonths(first, i - 1), amt]);
+        await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [code, i, dates[i - 1], amt]);
       }
       if (imei && (await c.query(`SELECT 1 FROM devices WHERE imei=$1`, [imei])).rows[0])
         await c.query(`UPDATE devices SET status='sold', contract=$2 WHERE imei=$1`, [imei, code]);

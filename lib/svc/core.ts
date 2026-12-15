@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   address: 'ភ្នំពេញ',
   phone: '012 345 678',
   rate: '4100',
+  holidays: '',
   grace_days: '3',
   penalty_pct: '5',
   logo: '',
@@ -59,7 +60,7 @@ export const core = {
   'app.boot': async () => ({ settings: await getSettings(), lists: await core['lists.get']() }),
   'settings.get': async () => getSettings(),
   'settings.save': async (a: Record<string, string>) => {
-    const allowed = ['shop_name', 'address', 'phone', 'rate', 'grace_days', 'penalty_pct', 'logo', 'inv_footer'];
+    const allowed = ['shop_name', 'address', 'phone', 'rate', 'grace_days', 'penalty_pct', 'logo', 'inv_footer', 'holidays'];
     for (const k of allowed) {
       if (a[k] !== undefined) await q(`INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, [k, String(a[k])]);
     }

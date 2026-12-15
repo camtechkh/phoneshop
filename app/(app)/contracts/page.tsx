@@ -31,7 +31,7 @@ export default function Contracts() {
         { key: 'customer', label: 'អតិថិជន' }, { key: 'phone', label: 'ទូរស័ព្ទ' }, { key: 'product_name', label: 'ទំនិញ' }, { key: 'imei', label: 'IMEI' },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => money(r.price), text: (r) => r.price },
         { key: 'down', label: 'ប្រាក់កក់', align: 'r', render: (r) => money(r.down), text: (r) => r.down },
-        { key: 'months', label: 'ខែ', align: 'r' }, { key: 'monthly', label: 'ប្រចាំខែ', align: 'r', render: (r) => money(r.monthly), text: (r) => r.monthly },
+        { key: 'freq_label', label: 'ប្រភេទបង់' }, { key: 'months', label: 'ចំនួនដង', align: 'r' }, { key: 'monthly', label: 'បង់ម្ដង', align: 'r', render: (r) => money(r.monthly), text: (r) => r.monthly },
         { key: 'total', label: 'សរុបត្រូវបង់', align: 'r', sum: true, render: (r) => money(r.total), text: (r) => r.total, fmt: (n) => money(n) },
         { key: 'paid', label: 'បានបង់', align: 'r', sum: true, render: (r) => money(r.paid), text: (r) => r.paid, fmt: (n) => money(n) },
         { key: 'remain', label: 'នៅខ្វះ', align: 'r', sum: true, render: (r) => money(r.remain), text: (r) => r.remain, fmt: (n) => money(n) },

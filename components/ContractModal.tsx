@@ -28,7 +28,7 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
         <div className="md:col-span-3"><span className="text-slate-500">អាសយដ្ឋាន៖</span> {c.address}</div>
         <div><span className="text-slate-500">អ្នកធានា៖</span> {c.guarantor}</div><div><span className="text-slate-500">ទូរស័ព្ទអ្នកធានា៖</span> {c.g_phone}</div><div><span className="text-slate-500">អ្នកលក់៖</span> {c.staff}</div>
         <div><span className="text-slate-500">ទំនិញ៖</span> {c.product_name}</div><div><span className="text-slate-500">IMEI៖</span> {c.imei}</div><div><span className="text-slate-500">ថ្ងៃចុះកិច្ចសន្យា៖</span> {fd(c.date)}</div>
-        <div><span className="text-slate-500">តម្លៃលក់៖</span> {money(c.price)}</div><div><span className="text-slate-500">ប្រាក់កក់៖</span> {money(c.down)}</div><div><span className="text-slate-500">ការប្រាក់៖</span> {c.rate_pct}% × {c.months} ខែ</div>
+        <div><span className="text-slate-500">តម្លៃលក់៖</span> {money(c.price)}</div><div><span className="text-slate-500">ប្រាក់កក់៖</span> {money(c.down)}</div><div><span className="text-slate-500">ការប្រាក់៖</span> {c.rate_pct}% · {c.freq_label} × {c.months} ដង{c.skip ? ' (ដក ' + c.skip.split(',').map((k: string) => ({ sat: 'សៅរ៍', sun: 'អាទិត្យ', hol: 'បុណ្យជាតិ' } as any)[k]).join(', ') + ')' : ''}</div>
       </div>
       <div className="mb-3 grid grid-cols-3 gap-3 text-center">
         <div className="rounded-lg bg-slate-50 p-2"><div className="text-sm text-slate-500">សរុបត្រូវបង់</div><b>{money(c.total)}</b></div>

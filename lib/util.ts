@@ -99,3 +99,56 @@ export function periodRange(p: string, from?: string, to?: string, today = today
     default: return ['0001-01-01', '9999-12-31'];
   }
 }
+
+// ===== ការបង់រំលោះ: ប្រភេទរយៈពេល + ថ្ងៃដក =====
+export const FREQS: { k: string; label: string; days: number; unit: string }[] = [
+  { k: 'day', label: 'រាល់ថ្ងៃ', days: 1, unit: 'ថ្ងៃ' },
+  { k: 'week', label: 'រាល់សប្ដាហ៍', days: 7, unit: 'សប្ដាហ៍' },
+  { k: '2week', label: 'រាល់ ២ សប្ដាហ៍', days: 14, unit: 'ដង (២សប្ដាហ៍)' },
+  { k: 'month', label: 'រាល់ខែ', days: 30, unit: 'ខែ' },
+  { k: 'custom', label: 'ចំនួនថ្ងៃតាមបង', days: 0, unit: 'ដង' },
+];
+export function periodDays(freq: string, step: number) {
+  const f = FREQS.find((x) => x.k === freq);
+  return freq === 'custom' ? Math.max(1, Math.round(step) || 1) : (f?.days || 30);
+}
+/** ចំនួនខែសមមូល សម្រាប់គណនាការប្រាក់ (% ក្នុងមួយខែ) */
+export function monthsEquiv(freq: string, step: number, n: number) {
+  return freq === 'month' ? n : Math.round(((n * periodDays(freq, step)) / 30) * 100) / 100;
+}
+export function freqLabel(freq: string, step: number) {
+  return freq === 'custom' ? `រាល់ ${periodDays(freq, step)} ថ្ងៃ` : FREQS.find((x) => x.k === freq)?.label || 'រាល់ខែ';
+}
+export function freqUnit(freq: string) { return FREQS.find((x) => x.k === freq)?.unit || 'ខែ'; }
+
+// ថ្ងៃបុណ្យជាតិកម្ពុជាដែលថ្ងៃថេរ (MM-DD)។ ថ្ងៃបុណ្យប្ដូរតាមឆ្នាំ (ចូលឆ្នាំ ពិធីបុណ្យភ្ជុំបិណ្ឌ អកអំបុក វិសាខបូជា ។ល។) បន្ថែមក្នុង «ការកំណត់»
+export const FIXED_HOLIDAYS = ['01-01', '01-07', '03-08', '04-14', '04-15', '04-16', '05-01', '05-14', '06-18', '09-24', '10-15', '10-29', '11-09'];
+export function parseHolidays(extra: string | undefined): Set<string> {
+  return new Set((extra || '').split(/[\s,;]+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)));
+}
+export function isHoliday(d: string, extra: Set<string>) { return FIXED_HOLIDAYS.includes(d.slice(5)) || extra.has(d); }
+export function dow(d: string) { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); } // 0=អាទិត្យ 6=សៅរ៍
+
+/** skip: 'sat,sun,hol' */
+export function buildDates(first: string, n: number, freq: string, step: number, skip: string, extraHolidays?: string): string[] {
+  const sk = new Set((skip || '').split(',').filter(Boolean));
+  const ex = parseHolidays(extraHolidays);
+  const bad = (d: string) => (sk.has('sun') && dow(d) === 0) || (sk.has('sat') && dow(d) === 6) || (sk.has('hol') && isHoliday(d, ex));
+  const adj = (d: string) => { let x = d, g = 0; while (bad(x) && g++ < 60) x = addDays(x, 1); return x; };
+  const out: string[] = [];
+  const pd = periodDays(freq, step);
+  if (freq === 'day' || freq === 'custom') {
+    let cur = adj(first);
+    for (let i = 0; i < n; i++) { out.push(cur); cur = adj(addDays(cur, pd)); }
+  } else {
+    for (let i = 0; i < n; i++) {
+      let d = adj(freq === 'month' ? addMonths(first, i) : addDays(first, i * pd));
+      if (out.length && d < out[out.length - 1]) d = out[out.length - 1];
+      out.push(d);
+    }
+  }
+  return out;
+}
+export const SKIP_OPTS: { k: string; label: string }[] = [
+  { k: 'sat', label: 'ដកថ្ងៃសៅរ៍' }, { k: 'sun', label: 'ដកថ្ងៃអាទិត្យ' }, { k: 'hol', label: 'ដកថ្ងៃបុណ្យជាតិ' },
+];
