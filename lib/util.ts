@@ -106,7 +106,7 @@ export const FREQS: { k: string; label: string; days: number; unit: string }[] =
   { k: 'week', label: 'រាល់សប្ដាហ៍', days: 7, unit: 'សប្ដាហ៍' },
   { k: '2week', label: 'រាល់ ២ សប្ដាហ៍', days: 14, unit: 'ដង (២សប្ដាហ៍)' },
   { k: 'month', label: 'រាល់ខែ', days: 30, unit: 'ខែ' },
-  { k: 'custom', label: 'ចំនួនថ្ងៃតាមបង', days: 0, unit: 'ដង' },
+  { k: 'custom', label: 'ចំនួនថ្ងៃតាមបង់', days: 0, unit: 'ដង' },
 ];
 export function periodDays(freq: string, step: number) {
   const f = FREQS.find((x) => x.k === freq);

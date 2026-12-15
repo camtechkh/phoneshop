@@ -14,6 +14,7 @@ export default function NewContract() {
   const [v, setV] = useState<any>({ date: todayStr(), customer: '', phone: '', id_no: '', address: '', guarantor: '', g_phone: '', product_code: '', imei: '', price: '', down: '', rate_pct: '3', months: '6', freq: 'month', step_days: '10', interest_kind: 'm', first_date: addMonths(todayStr(), 1), staff: '', note: '' });
   const [imeis, setImeis] = useState<string[]>([]);
   const [done, setDone] = useState<any>(null);
+  const [help, setHelp] = useState(false);
   const [busy, setBusy] = useState(false);
   const im = useRef<ImageManagerHandle>(null);
   const u = (k: string, x: any) => setV((o: any) => ({ ...o, [k]: x }));
@@ -78,8 +79,9 @@ export default function NewContract() {
               {FREQS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}
             </select>
           </Field>
-          {v.freq === 'custom' ? <Field label="បង់រាល់ប៉ុន្មានថ្ងៃម្ដង"><NumInput value={v.step_days} onChange={(x) => u('step_days', x)} /></Field> : null}
+          {v.freq === 'custom' ? <Field label="ចំនួនថ្ងៃក្នុង ១ ដង (បង់រាល់ប៉ុន្មានថ្ងៃម្ដង)"><NumInput value={v.step_days} onChange={(x) => u('step_days', x)} /></Field> : null}
           <Field label={`ចំនួនដងបង់ (${freqUnit(v.freq)})`}><NumInput value={v.months} onChange={(x) => u('months', x)} /></Field>
+          <div className="col-span-2"><button type="button" className="text-sky-700 underline" onClick={() => setHelp(true)}>ពន្យល់ពីប្រភេទការប្រាក់ និងប្រភេទបង់ (ចុចទីនេះ)</button></div>
           <Field label="កាលបរិច្ឆេទចុះកិច្ចសន្យា"><input type="date" className="inp" value={v.date} onChange={(e) => u('date', e.target.value)} /></Field>
           <Field label="ថ្ងៃបង់ដំបូង"><input type="date" className="inp" value={v.first_date} onChange={(e) => u('first_date', e.target.value)} /></Field>
           <Field label="អ្នកលក់"><Select value={v.staff} onChange={(x) => u('staff', x)} placeholder="" options={(staff || []).map((x) => x.name)} /></Field>
@@ -96,6 +98,30 @@ export default function NewContract() {
           <button className="btn btn-green w-full !py-2.5" disabled={busy} onClick={save}>💾 បង្កើតកិច្ចសន្យា</button>
         </div>
       </div>
+      {help ? (
+        <Modal title="ពន្យល់ពីប្រភេទការប្រាក់ និងប្រភេទបង់" onClose={() => setHelp(false)} footer={<button className="btn btn-blue" onClick={() => setHelp(false)}>យល់ហើយ</button>}>
+          <div className="space-y-3 text-[0.95rem] leading-relaxed">
+            <div className="rounded-lg bg-slate-50 p-3">ប្រាក់ដើម = តម្លៃលក់ − ប្រាក់កក់។ សរុបត្រូវបង់ = ប្រាក់ដើម + ការប្រាក់។ បង់ម្ដងៗ = សរុប ÷ ចំនួនដងបង់។</div>
+            <div>
+              <div className="font-bold text-brand-dark">ប្រភេទការប្រាក់</div>
+              <ul className="ml-5 list-disc space-y-1">
+                <li><b>% ក្នុង ១ ថ្ងៃ / ១ សប្ដាហ៍ / ១ ខែ</b>៖ ការប្រាក់ = ប្រាក់ដើម × % × រយៈពេលសរុប (រាប់ជាថ្ងៃ / សប្ដាហ៍ / ខែ តាមប្រភេទដែលជ្រើស)។ ឧ. ប្រាក់ដើម $900, ១% ក្នុង ១ ថ្ងៃ, ១០ ថ្ងៃ → ការប្រាក់ $90។</li>
+                <li><b>% សរុប (ម្ដងគត់)</b>៖ ការប្រាក់ = ប្រាក់ដើម × % ម្ដងគត់ មិនគិតរយៈពេល។ ឧ. ១០% × $900 = $90។</li>
+                <li><b>ចំនួនលុយ ($) សរុប</b>៖ ការប្រាក់ជាលុយថេរ មិនគិតរយៈពេល។ ឧ. $50 → សរុបត្រូវបង់ $950។</li>
+              </ul>
+            </div>
+            <div>
+              <div className="font-bold text-brand-dark">ប្រភេទបង់</div>
+              <ul className="ml-5 list-disc space-y-1">
+                <li><b>រាល់ថ្ងៃ</b> រាល់ ១ ថ្ងៃ · <b>រាល់សប្ដាហ៍</b> រាល់ ៧ ថ្ងៃ · <b>រាល់ ២ សប្ដាហ៍</b> រាល់ ១៤ ថ្ងៃ · <b>រាល់ខែ</b> ថ្ងៃដដែលរាល់ខែ។</li>
+                <li><b>ចំនួនថ្ងៃតាមបង់</b>៖ កំណត់ចំនួនថ្ងៃរវាងការបង់ពីរដងដោយខ្លួនឯង រួចវាយក្នុងប្រអប់ «ចំនួនថ្ងៃក្នុង ១ ដង»។ ឧ. វាយ ១០ → បង់រាល់ ១០ ថ្ងៃម្ដង។</li>
+                <li><b>ចំនួនដងបង់</b>៖ ចំនួនដងសរុបដែលត្រូវបង់។ រយៈពេលសរុប = ចំនួនដង × ប្រភេទបង់ (ឧ. រាល់សប្ដាហ៍ × ៨ ដង = ៥៦ ថ្ងៃ)។</li>
+                <li><b>ថ្ងៃបង់ដំបូង</b>៖ ជ្រើសដោយខ្លួនឯង ហើយថ្ងៃបន្តបន្ទាប់រាប់ពីថ្ងៃនោះ។</li>
+              </ul>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
       {done ? (
         <Modal title="បានបង្កើតកិច្ចសន្យា" onClose={() => router.push('/contracts')} footer={
           <>
