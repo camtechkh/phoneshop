@@ -152,3 +152,22 @@ export function buildDates(first: string, n: number, freq: string, step: number,
 export const SKIP_OPTS: { k: string; label: string }[] = [
   { k: 'sat', label: 'ដកថ្ងៃសៅរ៍' }, { k: 'sun', label: 'ដកថ្ងៃអាទិត្យ' }, { k: 'hol', label: 'ដកថ្ងៃបុណ្យជាតិ' },
 ];
+
+// ប្រភេទការប្រាក់: d=% ក្នុង១ថ្ងៃ w=% ក្នុង១សប្ដាហ៍ m=% ក្នុង១ខែ t=% សរុប a=ចំនួនលុយសរុប
+export const IKINDS: { k: string; label: string }[] = [
+  { k: 'd', label: '% ក្នុង ១ ថ្ងៃ' }, { k: 'w', label: '% ក្នុង ១ សប្ដាហ៍' }, { k: 'm', label: '% ក្នុង ១ ខែ' },
+  { k: 't', label: '% សរុប (ម្ដងគត់)' }, { k: 'a', label: 'ចំនួនលុយ ($) សរុប' },
+];
+export function termDays(freq: string, step: number, n: number) { return n * periodDays(freq, step); }
+/** ការប្រាក់សរុប ($) */
+export function interestAmount(principal: number, rate: number, ik: string, freq: string, step: number, n: number) {
+  const td = termDays(freq, step, n);
+  if (ik === 'a') return Math.round(rate * 100) / 100;
+  if (ik === 't') return Math.round(principal * rate) / 100;
+  const units = ik === 'd' ? td : ik === 'w' ? td / 7 : (freq === 'month' ? n : td / 30);
+  return Math.round(principal * (rate / 100) * units * 100) / 100;
+}
+export function rateText(rate: number, ik: string) {
+  if (ik === 'a') return '$' + (Number(rate) || 0).toFixed(2) + ' សរុប';
+  return `${rate}${IKINDS.find((x) => x.k === ik)?.label || '% ក្នុង ១ ខែ'}`;
+}

@@ -64,7 +64,6 @@ export default function Settings() {
           <Field label="អត្រាប្ដូរប្រាក់ (៛ ក្នុង ១$)"><NumInput value={f.rate || ''} onChange={(x) => u('rate', x)} /></Field>
           <Field label="ថ្ងៃអនុគ្រោះ (មុនគិតពិន័យ)"><NumInput value={f.grace_days || ''} onChange={(x) => u('grace_days', x)} /></Field>
           <Field label="ពិន័យយឺត (%)"><NumInput value={f.penalty_pct || ''} onChange={(x) => u('penalty_pct', x)} /></Field>
-          <Field label="ថ្ងៃបុណ្យបន្ថែម (ប្ដូរតាមឆ្នាំ: ចូលឆ្នាំខ្មែរ ភ្ជុំបិណ្ឌ អកអំបុក វិសាខបូជា ។ល។) ទម្រង់ ឆ្នាំ-ខែ-ថ្ងៃ ដូច 2027-04-14 មួយបន្ទាត់ម្ដង — ថ្ងៃថេរ (១ មករា ៧ មករា ៨ មីនា ១៤-១៦ មេសា ១ ឧសភា ១៤ ឧសភា ១៨ មិថុនា ២៤ កញ្ញា ១៥ តុលា ២៩ តុលា ៩ វិច្ឆិកា) មានស្រាប់" className="col-span-2"><textarea className="inp" rows={3} placeholder="2027-04-14" value={f.holidays || ''} onChange={(e) => u('holidays', e.target.value)} /></Field>
           <Field label="ពាក្យខាងក្រោមវិក្កយបត្រ" className="col-span-2"><textarea className="inp" rows={2} value={f.inv_footer || ''} onChange={(e) => u('inv_footer', e.target.value)} /></Field>
           <div className="col-span-2 flex items-center gap-3">
             {f.logo ? <img src={f.logo} alt="" className="h-16 w-16 rounded border object-contain" /> : <div className="flex h-16 w-16 items-center justify-center rounded border text-sm text-slate-400">គ្មានឡូហ្គោ</div>}
