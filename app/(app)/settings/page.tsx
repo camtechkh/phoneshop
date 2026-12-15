@@ -129,9 +129,9 @@ export default function Settings() {
         if (c === 'reset') {
           if (await act(() => api('data.reset', {}), 'បានលុបទិន្នន័យទាំងអស់ — ប្រព័ន្ធទទេ')) { reload(); reloadLists(); router.refresh(); }
         } else {
-          setBusy('កំពុងទាញទិន្នន័យគម្រូ 1/4 ...');
+          setBusy('កំពុងទាញទិន្នន័យគម្រូ 1/6 ...');
           try {
-            for (let i = 1; i <= 4; i++) { setBusy(`កំពុងទាញទិន្នន័យគម្រូ ${i}/4 ...`); await api('data.sample', { step: i }); }
+            for (let i = 1; i <= 6; i++) { setBusy(`កំពុងទាញទិន្នន័យគម្រូ ${i}/6 ...`); await api('data.sample', { step: i }); }
             const n: any[] = await api('products.list', {});
             toast(`បានបញ្ចូលទិន្នន័យគម្រូ (${n.length} មុខទំនិញ) — សូមមើលក្នុង ស្ដុក ទិញលក់ ...`);
             reload(); reloadLists(); router.refresh();
