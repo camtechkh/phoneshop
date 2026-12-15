@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { printTable, useData } from '@/lib/client';
+import { api, printTable, useData } from '@/lib/client';
 import { Badge, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { ContractModal } from '@/components/ContractModal';
@@ -29,6 +29,27 @@ function printGrouped(rows: any[], period: string, lbl: string) {
   });
 }
 
+// បញ្ជីអ្នកយឺត/ជំពាក់ ១ ជួរ = ១ កិច្ចសន្យា · A4 បញ្ឈរ
+async function printLateList(staff: string, freq: string) {
+  const today = todayStr();
+  const rows: any[] = await api('collect.list', { period: 'late', staff: staff || undefined, freq: freq || undefined });
+  const by = new Map<string, any>();
+  for (const r of rows) {
+    const g = by.get(r.contract) || { customer: r.customer, phone: r.phone, contract: r.contract, n: 0, owed: 0, days: 0, since: r.due, staff: r.staff };
+    g.n++; g.owed += r.left; g.days = Math.max(g.days, r.late_days || 0); if (r.due < g.since) g.since = r.due;
+    by.set(r.contract, g);
+  }
+  const list = Array.from(by.values()).sort((a, b) => b.days - a.days);
+  printTable({
+    title: 'បញ្ជីអតិថិជនយឺត / ជំពាក់បង់រំលោះ', sub: `ថ្ងៃទី ${fd(today)}${staff ? ' · អ្នកលក់ ' + staff : ''} · ${list.length} នាក់`,
+    cols: ['អតិថិជន', 'ទូរស័ព្ទ', 'កិច្ចសន្យា', 'យឺត(ដង)', 'យឺត(ថ្ងៃ)', 'ជំពាក់ ($)', 'អ្នកលក់'],
+    rows: list.map((g) => [g.customer, g.phone, g.contract, g.n, g.days, g.owed.toFixed(2), g.staff]),
+    align: ['l', 'l', 'l', 'r', 'r', 'r', 'l'],
+    foot: ['សរុប', '', '', list.reduce((s, g) => s + g.n, 0), '', list.reduce((s, g) => s + g.owed, 0).toFixed(2), ''],
+    paper: 'A4', landscape: false,
+  });
+}
+
 export default function Collect() {
   const [f, set] = useFilter({ period: 'duenow' });
   const [st, setSt] = useState('');
@@ -44,6 +65,7 @@ export default function Collect() {
     <div>
       <PageHead title="តារាងអតិថិជនបង់ប្រាក់" icon="☎" sub="បញ្ជីអតិថិជនដែលត្រូវបង់ — ព្រីន ឬ Excel ផ្ញើឲ្យបុគ្គលិកទាក់ទង">
         <Link href="/contracts/new" className="btn btn-green">＋ បន្ថែមថ្មី</Link>
+        <button className="btn btn-red" onClick={() => printLateList(sf, fq)}>🖨 បញ្ជីអ្នកយឺត (A4 បញ្ឈរ)</button>
         <button className="btn btn-blue" onClick={() => printGrouped(rows, f.period, lbl)}>🖨 ព្រីនបែងជាក្រុម (ថ្ងៃនេះ + យឺត)</button>
       </PageHead>
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
