@@ -25,7 +25,7 @@ const NAV: { g: string; icon: string; items: NavItem[] }[] = [
   ] },
   { g: 'ទូទាត់', icon: '💳', items: [{ href: '/debts', label: 'ជំពាក់', icon: '⚖' }, { href: '/payments', label: 'ប្រវត្តិការបង់ប្រាក់', icon: '$' }] },
   { g: 'បង់រំលោះ', icon: '🗓', items: [
-    { href: '/contracts', label: 'កិច្ចសន្យា', icon: '📝' }, { href: '/schedule', label: 'តារាងបង់ប្រចាំខែ', icon: '▦' }, { href: '/collect', label: 'តាមទារប្រាក់', icon: '☎' },
+    { href: '/contracts', label: 'កិច្ចសន្យា', icon: '📝' }, { href: '/schedule', label: 'តារាងបង់រំលោះ', icon: '▦' }, { href: '/collect', label: 'តាមទារប្រាក់', icon: '☎' },
   ] },
   { g: 'ជួសជុល', icon: '🛠', items: [{ href: '/repairs', label: 'ជួសជុលទូរស័ព្ទ', icon: '🛠' }] },
   { g: 'ចំណូលចំណាយ', icon: '💰', items: [{ href: '/income', label: 'ចំណូល', icon: '▲' }, { href: '/expense', label: 'ចំណាយ', icon: '▼' }] },

@@ -16,7 +16,7 @@ export default function Contracts() {
   const rows = data || [];
   return (
     <div>
-      <PageHead title="កិច្ចសន្យាបង់រំលោះ" icon="📝"><Link href="/contracts/new" className="btn btn-green">＋ កិច្ចសន្យាថ្មី</Link></PageHead>
+      <PageHead title="កិច្ចសន្យាបង់រំលោះ" icon="📝"><Link href="/contracts/new" className="btn btn-green">＋ បន្ថែមថ្មី</Link></PageHead>
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="កិច្ចសន្យា" value={rows.length} tone="blue" />
         <Stat label="សរុបត្រូវបង់" value={money(rows.reduce((s, r) => s + r.total, 0))} tone="teal" />

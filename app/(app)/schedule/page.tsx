@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useData } from '@/lib/client';
 import { Badge, FilterBar, PageHead, Select, periodLabel, useFilter } from '@/components/ui';
@@ -13,11 +14,11 @@ export default function Schedule() {
   const [open, setOpen] = useState('');
   return (
     <div>
-      <PageHead title="តារាងបង់ប្រចាំខែ" icon="▦" sub="គ្រប់ការបង់រំលោះតាមថ្ងៃកំណត់" />
+      <PageHead title="តារាងបង់រំលោះ" icon="▦" sub="គ្រប់ការបង់រំលោះតាមថ្ងៃកំណត់"><Link href="/contracts/new" className="btn btn-green">＋ បន្ថែមថ្មី</Link></PageHead>
       <FilterBar f={f} set={set} searchPh="លេខកិច្ចសន្យា ឈ្មោះ ទូរស័ព្ទ...">
         <div className="w-44"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['បានបង់', 'យឺត', 'ដល់ថ្ងៃ', 'ជិតដល់', 'បង់ខ្វះ', 'មិនទាន់ដល់']} /></div>
       </FilterBar>
-      <DataTable title="តារាងបង់ប្រចាំខែ" sub={periodLabel(f)} rows={data || []} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)} cols={[
+      <DataTable title="តារាងបង់រំលោះ" sub={periodLabel(f)} rows={data || []} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)} cols={[
         { key: 'due', label: 'ថ្ងៃកំណត់', render: (r) => fd(r.due), text: (r) => fd(r.due) }, { key: 'contract', label: 'កិច្ចសន្យា' }, { key: 'no', label: 'លើកទី', align: 'r' },
         { key: 'customer', label: 'អតិថិជន' }, { key: 'phone', label: 'ទូរស័ព្ទ' }, { key: 'product_name', label: 'ទំនិញ' },
         { key: 'amount', label: 'ត្រូវបង់', align: 'r', sum: true, render: (r) => money(r.amount), text: (r) => r.amount, fmt: (n) => money(n) },
