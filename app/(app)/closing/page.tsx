@@ -33,14 +33,14 @@ export default function Closing() {
             <Stat label="សល់សុទ្ធ" value={money(c.net)} tone="blue" /><Stat label="ចំណេញពីការលក់" value={money(c.sales.profit)} tone="teal" />
           </div>
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="card"><div className="mb-1 font-semibold text-brand-dark">លក់</div>
+            <div className="card"><div className="mb-1 font-head text-sm text-brand-dark">លក់</div>
               <R l="វិក្កយបត្រ" v={c.sales.count} /><R l="ចំនួនទំនិញ" v={num(c.sales.qty)} /><R l="ទឹកប្រាក់លក់" v={money(c.sales.total)} />
               <R l="ទទួលភ្លាមៗ" v={money(c.sales.recv_init)} /><R l="ទទួលបន្ថែម (បង់ជំពាក់)" v={money(c.sales.recv_later)} /><R l="នៅជំពាក់" v={money(c.sales.due)} c="text-rose-700" /></div>
-            <div className="card"><div className="mb-1 font-semibold text-brand-dark">ទិញចូល</div>
+            <div className="card"><div className="mb-1 font-head text-sm text-brand-dark">ទិញចូល</div>
               <R l="វិក្កយបត្រ" v={c.buys.count} /><R l="ចំនួនទំនិញចូល" v={num(c.buys.qty)} /><R l="ទឹកប្រាក់ទិញ" v={money(c.buys.total)} />
               <R l="បង់ភ្លាមៗ" v={money(c.buys.paid_init)} /><R l="បង់បន្ថែម" v={money(c.buys.paid_later)} /><R l="នៅជំពាក់" v={money(c.buys.due)} c="text-rose-700" />
               <R l="កាត់ស្ដុក (ចំនួន)" v={num(c.stock_out.qty)} /></div>
-            <div className="card"><div className="mb-1 font-semibold text-brand-dark">ចំណូល-ចំណាយផ្សេងៗ</div>
+            <div className="card"><div className="mb-1 font-head text-sm text-brand-dark">ចំណូល-ចំណាយផ្សេងៗ</div>
               {c.income.map((x: any) => <R key={'i' + x.category} l={'▲ ' + x.category} v={money(x.amt)} />)}<R l="ចំណូលសរុប" v={money(c.income_total)} b c="text-emerald-700" />
               {c.expense.map((x: any) => <R key={'e' + x.category} l={'▼ ' + x.category} v={money(x.amt)} />)}<R l="ចំណាយសរុប" v={money(c.expense_total)} b c="text-rose-700" /></div>
           </div>

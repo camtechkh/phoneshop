@@ -56,7 +56,7 @@ function PL() {
       {d ? (
         <div className="grid gap-3 md:grid-cols-2">
           <div className="card">
-            <div className="mb-2 font-semibold text-brand-dark">សង្ខេប {fd(d.from)} → {fd(d.to)}</div>
+            <div className="mb-2 font-head text-sm text-brand-dark">សង្ខេប {fd(d.from)} → {fd(d.to)}</div>
             <Row l="ចំណូលពីការលក់" v={d.revenue} /><Row l="ថ្លៃដើមទំនិញលក់" v={-d.cogs} /><Row l="ចំណេញដុល" v={d.gross} b c="text-emerald-700" />
             <Row l="ចំណូលផ្សេងៗ (បង់រំលោះ ជួសជុល ...)" v={d.other_income} /><Row l="ចំណាយសរុប" v={-d.expense} />
             <Row l="ចំណេញសុទ្ធ" v={d.net} b c={d.net >= 0 ? 'text-emerald-700' : 'text-rose-700'} />

@@ -7,7 +7,7 @@ export function PageHead({ title, icon, children, sub }: { title: string; icon?:
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
       <div>
-        <h1 className="text-xl font-bold text-brand-dark">{icon ? <span className="mr-1.5">{icon}</span> : null}{title}</h1>
+        <h1 className="text-lg text-brand-dark">{icon ? <span className="mr-1.5">{icon}</span> : null}{title}</h1>
         {sub ? <div className="text-sm text-slate-500">{sub}</div> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -25,7 +25,7 @@ export function Modal({ title, children, onClose, wide, footer }: { title: strin
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`my-6 w-full ${wide ? 'max-w-4xl' : 'max-w-xl'} rounded-2xl bg-white shadow-2xl`}>
         <div className="flex items-center justify-between rounded-t-2xl bg-brand px-4 py-2.5 text-white">
-          <div className="font-semibold">{title}</div>
+          <div className="font-head text-sm">{title}</div>
           <button onClick={onClose} className="rounded px-2 text-xl leading-none hover:bg-white/20" aria-label="close">×</button>
         </div>
         <div className="p-4">{children}</div>

@@ -56,7 +56,7 @@ const ImageManager = forwardRef<ImageManagerHandle, { type: 'product' | 'contrac
     return (
       <div className="rounded-xl border border-slate-200 p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <div className="font-semibold text-brand-dark">📷 {title} <span className="text-sm font-normal text-slate-500">({all.length})</span></div>
+          <div className="font-head text-sm text-brand-dark">📷 {title} <span className="text-sm font-normal text-slate-500">({all.length})</span></div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {labels?.length ? <select className="inp !w-auto !py-1" value={label} onChange={(e) => setLabel(e.target.value)}>{labels.map((l) => <option key={l}>{l}</option>)}</select> : null}
             <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} />

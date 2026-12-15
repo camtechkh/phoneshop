@@ -61,7 +61,7 @@ export default function NewContract() {
       <PageHead title="កិច្ចសន្យាបង់រំលោះថ្មី" icon="📝"><button className="btn btn-light" onClick={() => router.push('/contracts')}>‹ ត្រឡប់</button></PageHead>
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="card grid grid-cols-2 gap-3 lg:col-span-2">
-          <div className="col-span-2 font-semibold text-brand-dark">ក. ព័ត៌មានអតិថិជន (អ្នកទិញ)</div>
+          <div className="col-span-2 font-head text-sm text-brand-dark">ក. ព័ត៌មានអតិថិជន (អ្នកទិញ)</div>
           {(old || []).length ? (
             <Field label="👤 អតិថិជនចាស់ (ជ្រើសដើម្បីបំពេញព័ត៌មានស្វ័យប្រវត្តិ)" className="col-span-2">
               <select className="inp" value={pick} onChange={(e) => { setPick(e.target.value); fillOld(e.target.value); }}>
@@ -79,10 +79,10 @@ export default function NewContract() {
           <Field label="ទូរស័ព្ទ" req><input className="inp" value={v.phone} onChange={(e) => u('phone', e.target.value)} /></Field>
           <Field label="អត្តសញ្ញាណប័ណ្ណ"><input className="inp" value={v.id_no} onChange={(e) => u('id_no', e.target.value)} /></Field>
           <Field label="អាសយដ្ឋាន"><input className="inp" value={v.address} onChange={(e) => u('address', e.target.value)} /></Field>
-          <div className="col-span-2 mt-1 font-semibold text-brand-dark">ខ. ព័ត៌មានអ្នកធានា</div>
+          <div className="col-span-2 mt-1 font-head text-sm text-brand-dark">ខ. ព័ត៌មានអ្នកធានា</div>
           <Field label="ឈ្មោះអ្នកធានា"><input className="inp" value={v.guarantor} onChange={(e) => u('guarantor', e.target.value)} /></Field>
           <Field label="ទូរស័ព្ទអ្នកធានា"><input className="inp" value={v.g_phone} onChange={(e) => u('g_phone', e.target.value)} /></Field>
-          <div className="col-span-2 mt-1 font-semibold text-brand-dark">គ. ទំនិញ និងការទូទាត់</div>
+          <div className="col-span-2 mt-1 font-head text-sm text-brand-dark">គ. ទំនិញ និងការទូទាត់</div>
           <Field label="ទំនិញ" req className="col-span-2">
             <select className="inp" value={v.product_code} onChange={(e) => u('product_code', e.target.value)}>
               <option value="">— ជ្រើសទំនិញ —</option>
@@ -120,7 +120,7 @@ export default function NewContract() {
         </div>
         <div className="lg:col-span-2 lg:row-start-2"><ImageManager ref={im} type="contract" id={null} title="រូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន" labels={['អត្តសញ្ញាណប័ណ្ណ (មុខ)', 'អត្តសញ្ញាណប័ណ្ណ (ក្រោយ)', 'រូបថតអតិថិជន', 'អ្នកធានា', 'ឯកសារផ្សេងៗ']} /></div>
         <div className="card h-fit space-y-2 lg:col-start-3 lg:row-start-1">
-          <div className="font-semibold text-brand-dark">សង្ខេបការទូទាត់</div>
+          <div className="font-head text-sm text-brand-dark">សង្ខេបការទូទាត់</div>
           <Row l="តម្លៃលក់" r={money(price)} /><Row l="ប្រាក់កក់" r={money(down)} /><Row l="ប្រាក់ដើមនៅសល់" r={money(principal)} />
           <Row l={`ការប្រាក់ (${v.interest_kind === 'a' ? '$' + rate : rate + (IKINDS.find((x) => x.k === v.interest_kind)?.label || '')})`} r={money(total - principal)} />
           <div className="border-t pt-2"><Row l="សរុបត្រូវបង់" r={money(total)} b /></div>
@@ -155,7 +155,7 @@ export default function NewContract() {
       ) : null}
       {hist.length ? (
         <div className="card mt-3">
-          <div className="mb-2 font-semibold text-brand-dark">📜 ប្រវត្តិកិច្ចសន្យារបស់ {v.customer} ({hist.length})</div>
+          <div className="mb-2 font-head text-sm text-brand-dark">📜 ប្រវត្តិកិច្ចសន្យារបស់ {v.customer} ({hist.length})</div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px]">
               <thead><tr><th className="th">កិច្ចសន្យា</th><th className="th">ថ្ងៃ</th><th className="th">ទំនិញ</th><th className="th !text-right">សរុប</th><th className="th !text-right">បានបង់</th><th className="th !text-right">នៅខ្វះ</th><th className="th">ស្ថានភាព</th></tr></thead>

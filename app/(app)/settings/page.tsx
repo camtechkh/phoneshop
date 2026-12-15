@@ -57,7 +57,7 @@ export default function Settings() {
       <PageHead title="ការកំណត់" icon="⚙"><button className="btn btn-green !px-6" onClick={save} disabled={!v}>💾 រក្សាទុក</button></PageHead>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="card grid grid-cols-2 gap-3">
-          <div className="col-span-2 font-semibold text-brand-dark">ព័ត៌មានហាង</div>
+          <div className="col-span-2 font-head text-sm text-brand-dark">ព័ត៌មានហាង</div>
           <Field label="ឈ្មោះហាង" className="col-span-2"><input className="inp" value={f.shop_name || ''} onChange={(e) => u('shop_name', e.target.value)} /></Field>
           <Field label="អាសយដ្ឋាន" className="col-span-2"><input className="inp" value={f.address || ''} onChange={(e) => u('address', e.target.value)} /></Field>
           <Field label="ទូរស័ព្ទ"><input className="inp" value={f.phone || ''} onChange={(e) => u('phone', e.target.value)} /></Field>
@@ -74,20 +74,20 @@ export default function Settings() {
         </div>
         <div className="space-y-3">
           <div className="card">
-            <div className="mb-2 font-semibold text-brand-dark">ម៉ូតអក្សរ និងទំហំអក្សរ</div>
+            <div className="mb-2 font-head text-sm text-brand-dark">ម៉ូតអក្សរ និងទំហំអក្សរ</div>
             <div className="mb-2 flex flex-wrap gap-2">
               {[['15', 'តូច'], ['17', 'កណ្ដាល'], ['19', 'ធំ'], ['21', 'ធំខ្លាំង']].map(([z, l]) => (
                 <button key={z} onClick={() => pickSize(z)} className={`rounded-lg px-4 py-1.5 ${size === z ? 'bg-brand text-white' : 'border bg-white hover:bg-slate-50'}`}>{l}</button>
               ))}
             </div>
             <div className="rounded-lg border bg-slate-50 p-3">
-              <div className="font-head text-base">ហាងលក់ទូរស័ព្ទ ខេមធិច — ចំណងជើង (Krasar Bold)</div>
+              <div className="font-head text-base">ហាងលក់ទូរស័ព្ទ ខេមធិច — ចំណងជើង (Khmer OS Muol Light)</div>
               <div>អក្សរធម្មតា (Khmer OS Battambang)៖ កខគឃងចឆជឈញ ០១២៣៤៥៦៧៨៩ — ជើងអក្សរ ក្រុង ស្រ្តី ខ្ញុំ ប្រព័ន្ធ</div>
               <div className="font-bold">អក្សរដិត៖ វិក្កយបត្រលក់ $1,234.50 · Invoice SO-00001</div>
             </div>
           </div>
           <div className="card">
-            <div className="mb-2 font-semibold text-brand-dark">ទិន្នន័យ</div>
+            <div className="mb-2 font-head text-sm text-brand-dark">ទិន្នន័យ</div>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-blue" onClick={backup}>⬇ បម្រុងទុក (JSON)</button>
               <input ref={bakRef} type="file" accept=".json" hidden onChange={(e) => restore(e.target.files?.[0])} />
@@ -105,7 +105,7 @@ export default function Settings() {
         </div>
         {Object.entries(LABELS).map(([kind, label]) => (
           <div key={kind} className="card">
-            <div className="mb-2 font-semibold text-brand-dark">{label}</div>
+            <div className="mb-2 font-head text-sm text-brand-dark">{label}</div>
             <div className="mb-2 flex flex-wrap gap-1.5">
               {(lists[kind] || []).map((it) => (
                 <span key={it} className="chip bg-slate-100 !py-1 text-sm">
