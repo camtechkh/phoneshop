@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { fd, todayStr } from '@/lib/util';
+import { PaperSelect, usePaper } from '@/components/PrintShell';
 
 type P = { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: string[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean; sections?: { title: string; rows: (string | number)[][]; foot?: (string | number)[] }[]; grand?: (string | number)[] };
 const HC = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties;
@@ -9,6 +10,9 @@ const HC = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as Rea
 export default function PrintTable() {
   const [p, setP] = useState<P | null>(null);
   const [s, setS] = useState<Record<string, string>>({});
+  const [paper] = usePaper('tbl', 'A4');
+  const [land, setLand] = useState(false);
+  useEffect(() => { try { setLand(localStorage.getItem('ps_orient_tbl') === 'L'); } catch { /* */ } }, []);
   useEffect(() => {
     try { setP(JSON.parse(sessionStorage.getItem('ps_print_table') || 'null')); } catch { /* */ }
     api('settings.get', {}).then(setS).catch(() => {});
@@ -17,12 +21,19 @@ export default function PrintTable() {
     if (p && s.shop_name) setTimeout(() => window.print(), 400);
   }, [p, s.shop_name]);
   if (!p) return <div className="p-8 text-center text-slate-500">មិនមានទិន្នន័យសម្រាប់បោះពុម្ព</div>;
-  const size = (p.paper || 'A4') + (p.landscape ? ' landscape' : '');
-  const fs = p.cols.length > 10 ? 10 : p.cols.length > 7 ? 11 : 12.5;
+  const a5 = paper === 'A5';
+  const size = paper + (land ? ' landscape' : '');
+  const widthMm = (a5 ? (land ? 210 : 148) : land ? 297 : 210);
+  const base = p.cols.length > 10 ? 9.5 : p.cols.length > 7 ? 10.5 : 12;
+  const fs = a5 ? Math.max(8, base - 2) : base;
   return (
-    <div className="mx-auto bg-white p-4 text-black" style={{ maxWidth: p.landscape ? '297mm' : '210mm' }}>
-      <style>{`@page { size: ${size}; margin: 12mm; } body{background:#fff}`}</style>
+    <div className="mx-auto bg-white p-4 text-black" style={{ maxWidth: `${widthMm}mm` }}>
+      <style>{`@page { size: ${size}; margin: ${a5 ? 8 : 12}mm; } body{background:#fff}`}</style>
       <div className="no-print mb-3 flex justify-end gap-2">
+        <PaperSelect k="tbl" />
+        <select className="inp !w-auto" value={land ? 'L' : 'P'} onChange={(e) => { const v = e.target.value === 'L'; setLand(v); try { localStorage.setItem('ps_orient_tbl', v ? 'L' : 'P'); } catch { /* */ } }}>
+          <option value="P">បញ្ឈរ</option><option value="L">ផ្ដេក</option>
+        </select>
         <button className="btn btn-blue" onClick={() => window.print()}>🖨 បោះពុម្ព / រក្សាទុក PDF</button>
         <button className="btn btn-light" onClick={() => window.close()}>បិទ</button>
       </div>

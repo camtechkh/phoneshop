@@ -13,8 +13,8 @@ function Inner({ params }: { params: { no: string } }) {
   if (!inv) return <div className="p-8 text-center text-slate-500">កំពុងផ្ទុក...</div>;
   const sale = inv.type === 'sale';
   return (
-    <PageBox size={size} width={size === 'A4' ? '210mm' : '148mm'}>
-      <PrintBar />
+    <PageBox size={size} width={size === 'A4' ? '210mm' : '148mm'} k="inv">
+      <PrintBar k="inv" def={size} />
       <div className="flex items-center gap-3 border-b-2 border-slate-700 pb-2">
         {s.logo ? <img src={s.logo} alt="" className="h-14 w-14 object-contain" /> : null}
         <div className="flex-1 text-center">
