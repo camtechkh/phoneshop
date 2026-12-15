@@ -1,7 +1,24 @@
 'use client';
 import { useData } from '@/lib/client';
 import { PageBox, PrintBar, usePrintReady, useShop } from '@/components/PrintShell';
+import { useEffect, useState } from 'react';
 import { fd, fdKh, money } from '@/lib/util';
+
+// គ្រឿងលម្អ Tacteing លេខ 3: ប្រើ font Khmer OS Tacteing បើមានក្នុងកុំព្យូទ័រ បើគ្មានប្រើរូបភាពជំនួស
+function Ornament() {
+  const [ok, setOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    try {
+      const c = document.createElement('canvas').getContext('2d')!;
+      const w = (f: string) => { c.font = `40px ${f}`; return c.measureText('3').width; };
+      const a = w("'Khmer OS Tacteing', monospace"), b = w('monospace'), a2 = w("'Khmer OS Tacteing', serif"), b2 = w('serif');
+      setOk(a !== b || a2 !== b2);
+    } catch { setOk(false); }
+  }, []);
+  if (ok) return <div className="font-tacteing" style={{ fontSize: '32px' }}>3</div>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return ok === null ? <div style={{ height: 32 }} /> : <img src="/ornament.png" alt="" style={{ width: 300, margin: '0 auto' }} />;
+}
 
 export default function PrintContract({ params }: { params: { code: string } }) {
   const { data: c } = useData<any>('contracts.get', { code: decodeURIComponent(params.code) });
@@ -14,8 +31,9 @@ export default function PrintContract({ params }: { params: { code: string } }) 
     <PageBox size="A4" width="210mm">
       <PrintBar />
       <div className="text-center">
-        <div className="font-head text-base">ព្រះរាជាណាចក្រកម្ពុជា</div>
-        <div className="font-head text-sm">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        <div className="font-muol text-base">ព្រះរាជាណាចក្រកម្ពុជា</div>
+        <div className="font-muol text-sm">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        <Ornament />
       </div>
       <h1 className="font-head my-3 text-center text-lg">កិច្ចព្រមព្រៀងសេវាកម្មបង់រំលោះ</h1>
       <div className="text-right text-sm">លេខកិច្ចសន្យា៖ <B>{c.code}</B> · ថ្ងៃទី {fdKh(c.date)}</div>

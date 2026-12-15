@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { printTable, useData } from '@/lib/client';
 import { Badge, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
@@ -32,14 +33,17 @@ export default function Collect() {
   const [f, set] = useFilter({ period: 'duenow' });
   const [st, setSt] = useState('');
   const [fq, setFq] = useState('');
-  const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined, freq: fq || undefined });
+  const [sf, setSf] = useState('');
+  const { data: staff } = useData<any[]>('staff.list', {});
+  const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined, freq: fq || undefined, staff: sf || undefined });
   const [open, setOpen] = useState('');
   const rows = data || [];
   const late = rows.filter((r) => r.status === 'យឺត');
-  const lbl = CP.find((p) => p.v === f.period)?.l || '';
+  const lbl = (CP.find((p) => p.v === f.period)?.l || '') + (sf ? ` · អ្នកលក់ ${sf}` : '');
   return (
     <div>
-      <PageHead title="តាមទារប្រាក់បង់រំលោះ" icon="☎" sub="បញ្ជីអតិថិជនដែលត្រូវបង់ — ព្រីន ឬ Excel ផ្ញើឲ្យបុគ្គលិកទាក់ទង">
+      <PageHead title="តារាងអតិថិជនបង់ប្រាក់" icon="☎" sub="បញ្ជីអតិថិជនដែលត្រូវបង់ — ព្រីន ឬ Excel ផ្ញើឲ្យបុគ្គលិកទាក់ទង">
+        <Link href="/contracts/new" className="btn btn-green">＋ បន្ថែមថ្មី</Link>
         <button className="btn btn-blue" onClick={() => printGrouped(rows, f.period, lbl)}>🖨 ព្រីនបែងជាក្រុម (ថ្ងៃនេះ + យឺត)</button>
       </PageHead>
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -50,9 +54,10 @@ export default function Collect() {
       </div>
       <FilterBar f={f} set={set} periods={CP} searchPh="ឈ្មោះ ទូរស័ព្ទ កិច្ចសន្យា អ្នកលក់...">
         <div className="w-48"><Select value={fq} onChange={setFq} placeholder="ប្រភេទបង់ទាំងអស់" options={FREQS.map((x) => ({ v: x.k, l: x.label }))} /></div>
-        <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['យឺត', 'ដល់ថ្ងៃ', 'ជិតដល់', 'បង់ខ្វះ', 'មិនទាន់ដល់']} /></div>
+        <div className="w-48"><Select value={sf} onChange={setSf} placeholder="អ្នកលក់ទាំងអស់" options={(staff || []).map((x) => x.name)} /></div>
+        <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['យឺត', 'ដល់ថ្ងៃ', 'ជិតដល់', 'បង់ខ្វះ', 'មិនទាន់ដល់', 'បានបង់']} /></div>
       </FilterBar>
-      <DataTable title="បញ្ជីតាមទារប្រាក់បង់រំលោះ" sub={`${lbl}${periodLabel(f, CP) ? ' · ' + periodLabel(f, CP) : ''}`} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)}
+      <DataTable title="តារាងអតិថិជនបង់ប្រាក់" sub={`${lbl}${periodLabel(f, CP) ? ' · ' + periodLabel(f, CP) : ''}`} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)}
         rowClass={(r) => (r.status === 'យឺត' ? 'bg-rose-50' : r.status === 'ដល់ថ្ងៃ' ? 'bg-orange-50' : '')} cols={[
           { key: 'due', label: 'ថ្ងៃកំណត់', render: (r) => fd(r.due), text: (r) => fd(r.due) }, { key: 'customer', label: 'អតិថិជន' },
           { key: 'phone', label: 'ទូរស័ព្ទ', render: (r) => <a className="text-sky-700 underline" href={`tel:${r.phone}`} onClick={(e) => e.stopPropagation()}>{r.phone}</a>, text: (r) => r.phone },

@@ -38,3 +38,7 @@ input, select, textarea, button { font-family: inherit; }
   .no-print { display: none !important; }
   .print-area { box-shadow: none !important; border: 0 !important; margin: 0 !important; }
 }
+
+/* ក្បាលកិច្ចសន្យា */
+.font-muol { font-family: 'Khmer OS Muol Light', 'Khmer OS Muol', 'Moul', 'Khmer OS Battambang', serif; font-weight: 400; line-height: 1.9; }
+.font-tacteing { font-family: 'Khmer OS Tacteing', 'Tacteing', serif; font-weight: 400; line-height: 1.2; }
