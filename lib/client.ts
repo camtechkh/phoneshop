@@ -66,7 +66,7 @@ export async function act(fn: () => Promise<any>, okMsg?: string): Promise<boole
   }
 }
 
-export function printTable(opts: { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: ('l' | 'r' | 'c')[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean }) {
+export function printTable(opts: { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: ('l' | 'r' | 'c')[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean; sections?: { title: string; rows: (string | number)[][]; foot?: (string | number)[] }[]; grand?: (string | number)[] }) {
   sessionStorage.setItem('ps_print_table', JSON.stringify(opts));
   window.open('/print/table', '_blank');
 }

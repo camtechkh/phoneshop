@@ -1,24 +1,47 @@
 'use client';
 import { useState } from 'react';
-import { useData } from '@/lib/client';
+import { printTable, useData } from '@/lib/client';
 import { Badge, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { ContractModal } from '@/components/ContractModal';
-import { fd, money } from '@/lib/util';
+import { FREQS, fd, money, todayStr } from '@/lib/util';
 
-const CP = [{ v: 'all', l: 'ទាំងអស់' }, { v: 'today', l: 'ថ្ងៃនេះ' }, { v: 'week', l: 'សប្ដាហ៍នេះ' }, { v: 'month', l: 'ខែនេះ' }, { v: 'late', l: 'យឺតហើយ' }, { v: 'range', l: 'ជ្រើសថ្ងៃ' }];
+const CP = [{ v: 'duenow', l: 'ថ្ងៃនេះ + យឺត' }, { v: 'all', l: 'ទាំងអស់' }, { v: 'today', l: 'ថ្ងៃនេះ' }, { v: 'week', l: 'សប្ដាហ៍នេះ' }, { v: 'month', l: 'ខែនេះ' }, { v: 'late', l: 'យឺតហើយ' }, { v: 'range', l: 'ជ្រើសថ្ងៃ' }];
+
+// ព្រីនបែងជាក្រុម: ត្រូវបង់ថ្ងៃនេះ / យឺត (មិនទាន់បង់មុនថ្ងៃនេះ) / ជិតដល់
+function printGrouped(rows: any[], period: string, lbl: string) {
+  const today = todayStr();
+  const cols = ['ថ្ងៃកំណត់', 'អតិថិជន', 'ទូរស័ព្ទ', 'កិច្ចសន្យា', 'លើកទី', 'ប្រភេទបង់', 'ទំនិញ', 'ត្រូវទារ ($)', 'យឺត(ថ្ងៃ)', 'អ្នកលក់'];
+  const line = (r: any) => [fd(r.due), r.customer, r.phone, r.contract, r.no, r.freq_label, r.product_name, r.left.toFixed(2), r.late_days || '', r.staff];
+  const sum = (a: any[]) => a.reduce((s, r) => s + r.left, 0);
+  const foot = (a: any[]) => ['', 'សរុប', '', '', '', '', '', sum(a).toFixed(2), '', ''];
+  const groups = [
+    { title: `ត្រូវបង់ថ្ងៃនេះ (${fd(today)})`, list: rows.filter((r) => r.due === today) },
+    { title: 'យឺត — មិនទាន់បង់មុនថ្ងៃនេះ', list: rows.filter((r) => r.due < today) },
+    { title: 'ជិតដល់ (ក្រោយថ្ងៃនេះ)', list: rows.filter((r) => r.due > today) },
+  ].filter((g, i) => i < 2 || g.list.length);
+  printTable({
+    title: 'បញ្ជីអតិថិជនត្រូវបង់រំលោះ', sub: `ថ្ងៃទី ${fd(today)} · ${lbl}`, cols, rows: [], landscape: true,
+    align: ['l', 'l', 'l', 'l', 'r', 'l', 'l', 'r', 'r', 'l'],
+    sections: groups.map((g) => ({ title: g.title, rows: g.list.map(line), foot: g.list.length ? foot(g.list) : undefined })),
+    grand: ['', 'សរុបទាំងអស់ (' + rows.length + ')', '', '', '', '', '', sum(rows).toFixed(2), '', ''],
+  });
+}
 
 export default function Collect() {
-  const [f, set] = useFilter({ period: 'week' });
+  const [f, set] = useFilter({ period: 'duenow' });
   const [st, setSt] = useState('');
-  const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined });
+  const [fq, setFq] = useState('');
+  const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined, freq: fq || undefined });
   const [open, setOpen] = useState('');
   const rows = data || [];
   const late = rows.filter((r) => r.status === 'យឺត');
   const lbl = CP.find((p) => p.v === f.period)?.l || '';
   return (
     <div>
-      <PageHead title="តាមទារប្រាក់បង់រំលោះ" icon="☎" sub="បញ្ជីអតិថិជនដែលត្រូវបង់ — ព្រីន ឬ Excel ផ្ញើឲ្យបុគ្គលិកទាក់ទង" />
+      <PageHead title="តាមទារប្រាក់បង់រំលោះ" icon="☎" sub="បញ្ជីអតិថិជនដែលត្រូវបង់ — ព្រីន ឬ Excel ផ្ញើឲ្យបុគ្គលិកទាក់ទង">
+        <button className="btn btn-blue" onClick={() => printGrouped(rows, f.period, lbl)}>🖨 ព្រីនបែងជាក្រុម (ថ្ងៃនេះ + យឺត)</button>
+      </PageHead>
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="ចំនួនត្រូវតាម" value={rows.length} tone="blue" />
         <Stat label="ទឹកប្រាក់ត្រូវទារ" value={money(rows.reduce((s, r) => s + r.left, 0))} tone="orange" />
@@ -26,6 +49,7 @@ export default function Collect() {
         <Stat label="ទឹកប្រាក់យឺត" value={money(late.reduce((s, r) => s + r.left, 0))} tone="red" />
       </div>
       <FilterBar f={f} set={set} periods={CP} searchPh="ឈ្មោះ ទូរស័ព្ទ កិច្ចសន្យា អ្នកលក់...">
+        <div className="w-48"><Select value={fq} onChange={setFq} placeholder="ប្រភេទបង់ទាំងអស់" options={FREQS.map((x) => ({ v: x.k, l: x.label }))} /></div>
         <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['យឺត', 'ដល់ថ្ងៃ', 'ជិតដល់', 'បង់ខ្វះ', 'មិនទាន់ដល់']} /></div>
       </FilterBar>
       <DataTable title="បញ្ជីតាមទារប្រាក់បង់រំលោះ" sub={`${lbl}${periodLabel(f, CP) ? ' · ' + periodLabel(f, CP) : ''}`} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)}
@@ -33,7 +57,7 @@ export default function Collect() {
           { key: 'due', label: 'ថ្ងៃកំណត់', render: (r) => fd(r.due), text: (r) => fd(r.due) }, { key: 'customer', label: 'អតិថិជន' },
           { key: 'phone', label: 'ទូរស័ព្ទ', render: (r) => <a className="text-sky-700 underline" href={`tel:${r.phone}`} onClick={(e) => e.stopPropagation()}>{r.phone}</a>, text: (r) => r.phone },
           { key: 'guarantor', label: 'អ្នកធានា' }, { key: 'g_phone', label: 'ទូរស័ព្ទអ្នកធានា' },
-          { key: 'contract', label: 'កិច្ចសន្យា' }, { key: 'no', label: 'លើកទី', align: 'r' }, { key: 'product_name', label: 'ទំនិញ' },
+          { key: 'contract', label: 'កិច្ចសន្យា' }, { key: 'no', label: 'លើកទី', align: 'r' }, { key: 'freq_label', label: 'ប្រភេទបង់' }, { key: 'product_name', label: 'ទំនិញ' },
           { key: 'left', label: 'ត្រូវទារ', align: 'r', sum: true, render: (r) => <b>{money(r.left)}</b>, text: (r) => r.left, fmt: (n) => money(n) },
           { key: 'late_days', label: 'យឺត(ថ្ងៃ)', align: 'r', render: (r) => r.late_days || '', text: (r) => r.late_days || '' },
           { key: 'staff', label: 'អ្នកលក់' },

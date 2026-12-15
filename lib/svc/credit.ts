@@ -149,7 +149,7 @@ export const credit = {
     const today = todayStr();
     const [f, t] = periodRange(a.period || 'all', a.from, a.to, today);
     const rows = await q(
-      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff FROM schedule s JOIN contracts c ON c.code=s.contract
+      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff, c.freq, c.step_days FROM schedule s JOIN contracts c ON c.code=s.contract
        WHERE s.due BETWEEN $1 AND $2 ORDER BY s.due, s.contract, s.no`, [f, t]);
     let out = rows.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.amount - x.paid > 0.005 && x.due < today ? diffDays(today, x.due) : 0 }));
     if (a.status) out = out.filter((r) => r.status === a.status);
@@ -165,13 +165,15 @@ export const credit = {
       case 'week': f = today; t = addDays(today, 6); break;
       case 'month': f = today.slice(0, 8) + '01'; t = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).toISOString().slice(0, 10); break;
       case 'late': t = addDays(today, -1); break;
+      case 'duenow': t = today; break; // ថ្ងៃនេះ + យឺត (មិនទាន់បង់មុនថ្ងៃនេះ)
       case 'range': f = a.from || f; t = a.to || t; break;
     }
     const rows = await q(
-      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff FROM schedule s JOIN contracts c ON c.code=s.contract
+      `SELECT s.*, c.customer, c.phone, c.g_phone, c.guarantor, c.product_name, c.imei, c.staff, c.freq, c.step_days FROM schedule s JOIN contracts c ON c.code=s.contract
        WHERE s.amount-s.paid>0.005 AND s.due BETWEEN $1 AND $2 ORDER BY s.due, s.contract, s.no`, [f, t]);
-    let out = rows.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.due < today ? diffDays(today, x.due) : 0 }));
+    let out = rows.map((x) => ({ ...x, freq_label: freqLabel(x.freq || 'month', x.step_days), left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.due < today ? diffDays(today, x.due) : 0 }));
     if (a.status) out = out.filter((r) => r.status === a.status);
+    if (a.freq) out = out.filter((r) => (r.freq || 'month') === a.freq);
     if (a.q) out = out.filter((r) => `${r.contract} ${r.customer} ${r.phone} ${r.g_phone} ${r.staff}`.toLowerCase().includes(String(a.q).toLowerCase()));
     return out;
   },

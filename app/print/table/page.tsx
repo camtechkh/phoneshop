@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { fd, todayStr } from '@/lib/util';
 
-type P = { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: string[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean };
+type P = { title: string; sub?: string; cols: string[]; rows: (string | number)[][]; align?: string[]; foot?: (string | number)[]; paper?: 'A4' | 'A5'; landscape?: boolean; sections?: { title: string; rows: (string | number)[][]; foot?: (string | number)[] }[]; grand?: (string | number)[] };
 const HC = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties;
 
 export default function PrintTable() {
@@ -36,28 +36,42 @@ export default function PrintTable() {
       </div>
       <h1 className="font-head mb-1 text-center text-base">{p.title}</h1>
       {p.sub ? <div className="mb-2 text-center text-xs text-slate-600">{p.sub}</div> : null}
-      <table className="w-full border-collapse" style={{ fontSize: fs }}>
-        <thead>
-          <tr>
-            <th className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>ល.រ</th>
-            {p.cols.map((c, i) => <th key={i} className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>{c}</th>)}
+      {(p.sections && p.sections.length ? p.sections : [{ title: '', rows: p.rows, foot: p.foot }]).map((sec, si) => (
+        <div key={si} className={si ? 'mt-4' : ''}>
+          {sec.title ? <div className="border border-slate-400 bg-slate-700 px-2 py-1 text-center font-bold text-white" style={HC}>{sec.title} ({sec.rows.length})</div> : null}
+          <table className="w-full border-collapse" style={{ fontSize: fs }}>
+            <thead>
+              <tr>
+                <th className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>ល.រ</th>
+                {p.cols.map((c, i) => <th key={i} className="border border-slate-400 bg-[#1d4f7a] px-1.5 py-1 text-white" style={HC}>{c}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {sec.rows.length === 0 ? <tr><td colSpan={p.cols.length + 1} className="border border-slate-300 px-1.5 py-2 text-center text-slate-500">គ្មាន</td></tr> : null}
+              {sec.rows.map((r, i) => (
+                <tr key={i} style={{ breakInside: 'avoid' }}>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-center">{i + 1}</td>
+                  {r.map((v, j) => <td key={j} className={`border border-slate-300 px-1.5 py-0.5 ${p.align?.[j] === 'r' ? 'text-right' : p.align?.[j] === 'c' ? 'text-center' : ''}`}>{String(v ?? '')}</td>)}
+                </tr>
+              ))}
+              {sec.foot ? (
+                <tr className="font-bold" style={{ background: '#e8f1f8', ...HC }}>
+                  <td className="border border-slate-400 px-1.5 py-1" />
+                  {sec.foot.map((v, j) => <td key={j} className={`border border-slate-400 px-1.5 py-1 ${p.align?.[j] === 'r' ? 'text-right' : ''}`}>{String(v ?? '')}</td>)}
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {p.grand ? (
+        <table className="mt-3 w-full border-collapse" style={{ fontSize: fs }}><tbody>
+          <tr className="font-bold" style={{ background: '#d7e8f5', ...HC }}>
+            <td className="border border-slate-400 px-1.5 py-1" />
+            {p.grand.map((v, j) => <td key={j} className={`border border-slate-400 px-1.5 py-1 ${p.align?.[j] === 'r' ? 'text-right' : ''}`}>{String(v ?? '')}</td>)}
           </tr>
-        </thead>
-        <tbody>
-          {p.rows.map((r, i) => (
-            <tr key={i} style={{ breakInside: 'avoid' }}>
-              <td className="border border-slate-300 px-1.5 py-0.5 text-center">{i + 1}</td>
-              {r.map((v, j) => <td key={j} className={`border border-slate-300 px-1.5 py-0.5 ${p.align?.[j] === 'r' ? 'text-right' : p.align?.[j] === 'c' ? 'text-center' : ''}`}>{String(v ?? '')}</td>)}
-            </tr>
-          ))}
-          {p.foot ? (
-            <tr className="font-bold" style={{ background: '#e8f1f8', ...HC }}>
-              <td className="border border-slate-400 px-1.5 py-1" />
-              {p.foot.map((v, j) => <td key={j} className={`border border-slate-400 px-1.5 py-1 ${p.align?.[j] === 'r' ? 'text-right' : ''}`}>{String(v ?? '')}</td>)}
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
+        </tbody></table>
+      ) : null}
       <div className="mt-8 grid grid-cols-3 text-center text-xs text-slate-600" style={{ breakInside: 'avoid' }}>
         <div>អ្នករៀបចំ<div className="mt-10">........................</div></div><div />
         <div>អ្នកត្រួតពិនិត្យ<div className="mt-10">........................</div></div>
