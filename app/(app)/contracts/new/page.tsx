@@ -11,12 +11,32 @@ export default function NewContract() {
   const { data: prods } = useData<any[]>('products.list', {});
   const { data: custs } = useData<any[]>('customers.list', {});
   const { data: staff } = useData<any[]>('staff.list', {});
+  const { data: old } = useData<any[]>('contracts.customers', {});
+  const [hist, setHist] = useState<any[]>([]);
   const [v, setV] = useState<any>({ date: todayStr(), customer: '', phone: '', id_no: '', address: '', guarantor: '', g_phone: '', product_code: '', imei: '', price: '', down: '', rate_pct: '3', months: '6', freq: 'month', step_days: '10', interest_kind: 'm', first_date: addMonths(todayStr(), 1), staff: '', note: '' });
   const [imeis, setImeis] = useState<string[]>([]);
   const [done, setDone] = useState<any>(null);
   const [help, setHelp] = useState(false);
+  const [copyImg, setCopyImg] = useState(true);
+  const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const im = useRef<ImageManagerHandle>(null);
+  const oldC = useMemo(() => (old || []).find((x) => x.name.toLowerCase() === v.customer.trim().toLowerCase()), [old, v.customer]);
+  const fillOld = (name: string) => {
+    const c = (old || []).find((x) => x.name === name);
+    if (!c) return;
+    setV((o: any) => ({ ...o, customer: c.name, phone: c.phone, id_no: c.id_no, address: c.address, guarantor: c.guarantor, g_phone: c.g_phone }));
+  };
+  useEffect(() => {
+    const qn = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('customer') : '';
+    if (qn && old && !v.customer) { setPick(qn); fillOld(qn); }
+  }, [old]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const n = v.customer.trim();
+    if (!n) { setHist([]); return; }
+    const t = setTimeout(() => { api('contracts.history', { customer: n }).then((r: any) => setHist(r || [])).catch(() => setHist([])); }, 350);
+    return () => clearTimeout(t);
+  }, [v.customer]);
   const u = (k: string, x: any) => setV((o: any) => ({ ...o, [k]: x }));
   const prod = useMemo(() => (prods || []).find((p) => p.code === v.product_code), [prods, v.product_code]);
   useEffect(() => {
@@ -34,7 +54,7 @@ export default function NewContract() {
   const dates = useMemo(() => (v.first_date ? buildDates(v.first_date, Math.min(months, 400), v.freq, step, '', '') : []), [v.first_date, months, v.freq, step]);
   const save = async () => {
     setBusy(true);
-    try { const r: any = await api('contracts.create', v); try { await im.current?.flush(r.code); } catch { (await import('@/lib/client')).toast('បង្កើតកិច្ចសន្យាហើយ ប៉ុន្តែរូបភាពមួយចំនួនបញ្ចូលមិនបាន', 'err'); } setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
+    try { const r: any = await api('contracts.create', { ...v, copy_images_from: copyImg && oldC ? oldC.last_code : '' }); try { await im.current?.flush(r.code); } catch { (await import('@/lib/client')).toast('បង្កើតកិច្ចសន្យាហើយ ប៉ុន្តែរូបភាពមួយចំនួនបញ្ចូលមិនបាន', 'err'); } setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <div>
@@ -42,6 +62,17 @@ export default function NewContract() {
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="card grid grid-cols-2 gap-3 lg:col-span-2">
           <div className="col-span-2 font-semibold text-brand-dark">ក. ព័ត៌មានអតិថិជន (អ្នកទិញ)</div>
+          {(old || []).length ? (
+            <Field label="👤 អតិថិជនចាស់ (ជ្រើសដើម្បីបំពេញព័ត៌មានស្វ័យប្រវត្តិ)" className="col-span-2">
+              <select className="inp" value={pick} onChange={(e) => { setPick(e.target.value); fillOld(e.target.value); }}>
+                <option value="">— អតិថិជនថ្មី / ជ្រើសអតិថិជនចាស់ —</option>
+                {(old || []).map((c) => <option key={c.name} value={c.name}>{c.name} · {c.phone} ({c.n} កិច្ចសន្យា)</option>)}
+              </select>
+            </Field>
+          ) : null}
+          {oldC ? (
+            <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={copyImg} onChange={(e) => setCopyImg(e.target.checked)} /> ចម្លងរូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន ពីកិច្ចសន្យាចាស់ ({oldC.last_code})</label>
+          ) : null}
           <Field label="ឈ្មោះអតិថិជន" req><input className="inp" list="cu" value={v.customer} onChange={(e) => {
             u('customer', e.target.value); const c = (custs || []).find((x) => x.name === e.target.value); if (c) { u('phone', c.phone); u('address', c.address); }
           }} /><datalist id="cu">{(custs || []).map((c) => <option key={c.id} value={c.name} />)}</datalist></Field>
@@ -121,6 +152,19 @@ export default function NewContract() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {hist.length ? (
+        <div className="card mt-3">
+          <div className="mb-2 font-semibold text-brand-dark">📜 ប្រវត្តិកិច្ចសន្យារបស់ {v.customer} ({hist.length})</div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px]">
+              <thead><tr><th className="th">កិច្ចសន្យា</th><th className="th">ថ្ងៃ</th><th className="th">ទំនិញ</th><th className="th !text-right">សរុប</th><th className="th !text-right">បានបង់</th><th className="th !text-right">នៅខ្វះ</th><th className="th">ស្ថានភាព</th></tr></thead>
+              <tbody>{hist.map((h) => (
+                <tr key={h.code}><td className="td">{h.code}</td><td className="td">{h.date}</td><td className="td">{h.product_name}</td><td className="td text-right">{money(h.total)}</td><td className="td text-right">{money(h.paid)}</td><td className="td text-right">{money(h.remain)}</td><td className="td">{h.status}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </div>
       ) : null}
       {done ? (
         <Modal title="បានបង្កើតកិច្ចសន្យា" onClose={() => router.push('/contracts')} footer={

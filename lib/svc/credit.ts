@@ -104,6 +104,11 @@ export const credit = {
         [date, code, prod.code, prod.name, prod.cost, price, a.staff || '', customer]);
       await incomeRow(c, date, 'បង់រំលោះ', `${code} ${customer} (ប្រាក់កក់)`, down, 'inst', code);
       await c.query(`INSERT INTO customers(name,phone,address) VALUES($1,$2,$3) ON CONFLICT(name) DO NOTHING`, [customer, String(a.phone).trim(), a.address || '']);
+      // ចម្លងរូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន ពីកិច្ចសន្យាចាស់
+      if (a.copy_images_from) {
+        await c.query(`INSERT INTO images(owner_type,owner_id,label,name,thumb,data)
+          SELECT 'contract',$1,label,name,thumb,data FROM images WHERE owner_type='contract' AND owner_id=$2 AND label NOT LIKE 'ឯកសារ%' ORDER BY id LIMIT 20`, [code, String(a.copy_images_from)]);
+      }
       return { code, total, monthly: mo };
     });
   },
@@ -111,6 +116,52 @@ export const credit = {
     await q(`UPDATE contracts SET customer=$2,phone=$3,id_no=$4,address=$5,guarantor=$6,g_phone=$7,staff=$8,note=$9 WHERE code=$1`,
       [a.code, a.customer, a.phone || '', a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', a.staff || '', a.note || '']);
     return true;
+  },
+  // អតិថិជនចាស់: បញ្ជីអតិថិជនមានកិច្ចសន្យា (ទិន្នន័យចុងក្រោយ) សម្រាប់បំពេញស្វ័យប្រវត្តិ
+  'contracts.customers': async () =>
+    q(`SELECT DISTINCT ON (c.customer) c.customer AS name, c.phone, c.id_no, c.address, c.guarantor, c.g_phone, c.code AS last_code,
+         (SELECT count(*) FROM contracts x WHERE x.customer=c.customer)::int AS n
+       FROM contracts c ORDER BY c.customer, c.date DESC, c.code DESC`),
+  // ប្រវត្តិកិច្ចសន្យារបស់អតិថិជន (តាមឈ្មោះ ឬទូរស័ព្ទ)
+  'contracts.history': async (a: { customer?: string; phone?: string }) => {
+    const name = String(a.customer || '').trim(), phone = String(a.phone || '').trim();
+    if (!name && !phone) return [];
+    const rows = (await q(`SELECT * FROM (${CT_SUM}) x WHERE ($2<>'' AND lower(customer)=lower($2)) OR ($3<>'' AND phone=$3) ORDER BY date DESC, code DESC`, [todayStr(), name, phone])).map(ctShape);
+    return rows;
+  },
+  // បង់ផ្ដាច់: បង់ទាំងអស់ម្ដង (អាចបញ្ចុះតម្លៃ ដោយបង់តិចជាងនៅខ្វះ)
+  'contracts.payoff': async (a: { code: string; amount?: number; date?: string; method?: string }) => {
+    return tx(async (c) => {
+      const ct = (await c.query(`SELECT * FROM contracts WHERE code=$1 FOR UPDATE`, [a.code])).rows[0];
+      if (!ct) throw new Error('រកមិនឃើញកិច្ចសន្យា');
+      const rows = (await c.query(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no FOR UPDATE`, [a.code])).rows;
+      const remain = r2(rows.reduce((s: number, x: any) => s + (x.amount - x.paid), 0));
+      if (remain <= 0.005) throw new Error('កិច្ចសន្យានេះបង់គ្រប់ហើយ');
+      const amt = r2(a.amount === undefined || a.amount === null || (a.amount as any) === '' ? remain : Number(a.amount));
+      if (!(amt > 0) || amt > remain + 0.005) throw new Error(`ចំនួនមិនត្រឹមត្រូវ (នៅខ្វះ ${remain.toFixed(2)})`);
+      const date = a.date || todayStr();
+      const discount = r2(remain - amt);
+      let left = amt;
+      for (const x of rows) {
+        const take = Math.min(left, r2(x.amount - x.paid));
+        if (take > 0.005) { await c.query(`UPDATE schedule SET paid=$2, paid_date=$3 WHERE id=$1`, [x.id, r2(x.paid + take), date]); left = r2(left - take); }
+      }
+      if (discount > 0.005) {
+        // បញ្ចុះតម្លៃ: ដកផ្នែកដែលមិនបង់ចេញពីតារាង និងសរុបកិច្ចសន្យា
+        const fresh = (await c.query(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no`, [a.code])).rows;
+        for (const x of fresh) {
+          if (x.amount - x.paid > 0.005) {
+            if (x.paid > 0.005) await c.query(`UPDATE schedule SET amount=paid WHERE id=$1`, [x.id]);
+            else await c.query(`DELETE FROM schedule WHERE id=$1`, [x.id]);
+          }
+        }
+        await c.query(`UPDATE contracts SET total=total-$2 WHERE code=$1`, [a.code, discount]);
+      }
+      const note = `បង់ផ្ដាច់ ${date}${discount > 0.005 ? ` (បញ្ចុះ $${discount.toFixed(2)})` : ''}`;
+      await c.query(`UPDATE contracts SET note=CASE WHEN note='' THEN $2 ELSE note || ' · ' || $2 END WHERE code=$1`, [a.code, note]);
+      await incomeRow(c, date, 'បង់រំលោះ', `${a.code} ${ct.customer} (បង់ផ្ដាច់)`, amt, 'inst', a.code, a.method || '');
+      return { paid: amt, discount };
+    });
   },
   'contracts.delete': async (a: { code: string }) => {
     await tx(async (c) => {

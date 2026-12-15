@@ -12,6 +12,7 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
   const { data: c, reload } = useData<any>('contracts.get', { code });
   const { lists } = useSettings();
   const [pay, setPay] = useState<any>(null);
+  const [off, setOff] = useState<any>(null);
   const [del, setDel] = useState(false);
   if (!c) return null;
   const refresh = () => { reload(); onChange(); };
@@ -19,6 +20,8 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
     <Modal title={`កិច្ចសន្យា ${c.code}`} wide onClose={onClose} footer={
       <>
         {c.remain > 0 ? <button className="btn btn-green" onClick={() => setPay({ amount: String(c.schedule.find((s: any) => s.left > 0.005)?.left || ''), date: todayStr(), method: lists.pay_method?.[0] || '' })}>$ ទទួលប្រាក់</button> : null}
+        {c.remain > 0 ? <button className="btn btn-orange" onClick={() => setOff({ amount: String(c.remain), date: todayStr(), method: lists.pay_method?.[0] || '' })}>💰 បង់ផ្ដាច់</button> : null}
+        <Link className="btn btn-light" href={`/contracts/new?customer=${encodeURIComponent(c.customer)}`}>＋ កិច្ចសន្យាថ្មី (អតិថិជននេះ)</Link>
         <button className="btn btn-blue" onClick={() => window.open(`/print/contract/${code}`, '_blank')}>🖨 កិច្ចសន្យា</button>
         <button className="btn btn-orange" onClick={() => window.open(`/print/schedule/${code}`, '_blank')}>🖨 តារាងបង់រំលោះ</button>
         <button className="btn btn-red" onClick={() => setDel(true)}>លុប</button>
@@ -46,6 +49,17 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
           </tbody>
         </table>
       </div>
+      {off ? (
+        <Modal title="បង់ផ្ដាច់ (បង់ទាំងអស់ម្ដង)" onClose={() => setOff(null)} footer={<><button className="btn btn-light" onClick={() => setOff(null)}>បោះបង់</button><button className="btn btn-green" onClick={async () => { if (await act(() => api('contracts.payoff', { code, ...off, amount: Number(off.amount) }), 'បានបង់ផ្ដាច់')) { setOff(null); refresh(); } }}>បញ្ជាក់បង់ផ្ដាច់</button></>}>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2 rounded-lg bg-rose-50 p-2 text-center text-rose-700">នៅខ្វះសរុប <b>{money(c.remain)}</b></div>
+            <Field label="ចំនួនបង់ផ្ដាច់ ($)"><NumInput value={off.amount} onChange={(v) => setOff({ ...off, amount: v })} /></Field>
+            <Field label="កាលបរិច្ឆេទ"><input type="date" className="inp" value={off.date} onChange={(e) => setOff({ ...off, date: e.target.value })} /></Field>
+            <Field label="វិធីទូទាត់" className="col-span-2"><Select value={off.method} onChange={(v) => setOff({ ...off, method: v })} placeholder="" options={lists.pay_method || []} /></Field>
+            {Number(off.amount) < c.remain - 0.005 ? <div className="col-span-2 text-sm text-amber-700">បញ្ចុះតម្លៃ {money(c.remain - Number(off.amount || 0))} (ដកចេញពីតារាងបង់ដែលនៅសល់)</div> : null}
+          </div>
+        </Modal>
+      ) : null}
       {pay ? (
         <Modal title="ទទួលប្រាក់បង់រំលោះ" onClose={() => setPay(null)} footer={<><button className="btn btn-light" onClick={() => setPay(null)}>បោះបង់</button><button className="btn btn-green" onClick={async () => { if (await act(() => api('contracts.pay', { code, ...pay, amount: Number(pay.amount) }), 'បានទទួលប្រាក់')) { setPay(null); refresh(); } }}>រក្សាទុក</button></>}>
           <div className="grid grid-cols-2 gap-3">
