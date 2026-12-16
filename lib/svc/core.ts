@@ -53,6 +53,7 @@ export async function getSettings(): Promise<Record<string, string>> {
   for (const r of rows) o[r.key] = r.value;
   delete o.pin;
   delete o.role_perms;
+  for (const k of Object.keys(o)) if (k.startsWith('smtp_') || k.startsWith('bk_')) delete o[k];
   return o;
 }
 

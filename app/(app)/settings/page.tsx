@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { act, api, toast } from '@/lib/client';
 import { Confirm, Field, NumInput, PageHead } from '@/components/ui';
@@ -22,6 +22,17 @@ export default function Settings() {
   const bakRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState(() => { try { return localStorage.getItem('ps_size') || '17'; } catch { return '17'; } });
   const pickSize = (z: string) => { setSize(z); try { localStorage.setItem('ps_size', z); } catch { /* */ } document.documentElement.style.fontSize = z + 'px'; };
+  const [bk, setBk] = useState<Record<string, string>>({});
+  const [bkPass, setBkPass] = useState('');
+  const loadBk = () => api('backup.get', {}).then(setBk).catch(() => {});
+  useEffect(() => { loadBk(); }, []);
+  const ub = (k: string, x: string) => setBk((o) => ({ ...o, [k]: x }));
+  const saveBk = async () => { if (await act(() => api('backup.save', { ...bk, smtp_pass: bkPass }), 'បានរក្សាទុកការកំណត់ Backup')) { setBkPass(''); loadBk(); } };
+  const sendBk = async () => {
+    setBusy('bk');
+    try { await api('backup.save', { ...bk, smtp_pass: bkPass }); setBkPass(''); const r: any = await api('backup.send', {}); toast(`បានផ្ញើ Backup ទៅ Email (${r.rows} ជួរ)`); } catch (e: any) { toast(e.message, 'err'); }
+    setBusy(''); loadBk();
+  };
   const [newItem, setNewItem] = useState<Record<string, string>>({});
 
   const save = async () => { if (await act(() => api('settings.save', f), 'បានរក្សាទុក')) { setV(null); reload(); } };
@@ -101,6 +112,49 @@ export default function Settings() {
               </div>
               <div className="mt-2">ចំណាំ៖ ទាំងពីរប៊ូតុងនឹងជំនួស/លុបទិន្នន័យទាំងអស់ក្នុងប្រព័ន្ធ។ សូមបម្រុងទុកជាមុនបើមានទិន្នន័យពិត។</div>
             </div>
+          </div>
+        </div>
+        <div className="card lg:col-span-2">
+          <div className="mb-2 font-head text-sm text-brand-dark">📧 Backup ស្វ័យប្រវត្តិទៅ Email (ឯកសារ Excel គ្រប់តារាង)</div>
+          <label className="mb-3 flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={bk.bk_enabled === '1'} onChange={(e) => ub('bk_enabled', e.target.checked ? '1' : '0')} /> បើក Backup ស្វ័យប្រវត្តិ</label>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Field label="Email ទទួល Backup (ច្រើនបាន ចែកដោយ ,)" className="md:col-span-3"><input className="inp" value={bk.bk_email || ''} placeholder="you@gmail.com" onChange={(e) => ub('bk_email', e.target.value)} /></Field>
+            <Field label="ផ្ញើរៀងរាល់">
+              <select className="inp" value={bk.bk_freq || 'daily'} onChange={(e) => ub('bk_freq', e.target.value)}>
+                <option value="daily">រាល់ថ្ងៃ</option><option value="weekly">រាល់សប្ដាហ៍</option><option value="monthly">រាល់ខែ</option>
+              </select>
+            </Field>
+            {(bk.bk_freq || 'daily') === 'weekly' ? (
+              <Field label="ថ្ងៃក្នុងសប្ដាហ៍">
+                <select className="inp" value={bk.bk_weekday || '0'} onChange={(e) => ub('bk_weekday', e.target.value)}>
+                  {['អាទិត្យ', 'ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'].map((d, i) => <option key={i} value={i}>{d}</option>)}
+                </select>
+              </Field>
+            ) : null}
+            {bk.bk_freq === 'monthly' ? (
+              <Field label="ថ្ងៃទីក្នុងខែ">
+                <select className="inp" value={bk.bk_monthday || '1'} onChange={(e) => ub('bk_monthday', e.target.value)}>
+                  {Array.from({ length: 28 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                </select>
+              </Field>
+            ) : null}
+            <div className="self-end pb-2 text-sm text-slate-500">⏰ ផ្ញើនៅម៉ោង 00:00 (ពាក់កណ្ដាលអធ្រាត្រ ម៉ោងកម្ពុជា)</div>
+          </div>
+          <div className="mt-3 rounded-lg border bg-slate-50 p-3">
+            <div className="mb-2 text-sm font-medium">Email សម្រាប់ផ្ញើ (SMTP) — ឧទាហរណ៍ Gmail</div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Field label="SMTP Host"><input className="inp" value={bk.smtp_host || ''} placeholder="smtp.gmail.com" onChange={(e) => ub('smtp_host', e.target.value)} /></Field>
+              <Field label="Port"><input className="inp" value={bk.smtp_port || ''} placeholder="587" onChange={(e) => ub('smtp_port', e.target.value)} /></Field>
+              <Field label="ឈ្មោះអ្នកផ្ញើ (From)"><input className="inp" value={bk.smtp_from || ''} placeholder="Phone Shop <you@gmail.com>" onChange={(e) => ub('smtp_from', e.target.value)} /></Field>
+              <Field label="Email / Username"><input className="inp" value={bk.smtp_user || ''} placeholder="you@gmail.com" onChange={(e) => ub('smtp_user', e.target.value)} /></Field>
+              <Field label={`ពាក្យសម្ងាត់ App Password${bk.has_pass ? ' (មានរួចហើយ — ទុកទទេបើមិនប្ដូរ)' : ''}`} className="md:col-span-2"><input type="password" className="inp" value={bkPass} autoComplete="new-password" onChange={(e) => setBkPass(e.target.value)} /></Field>
+            </div>
+            <div className="mt-2 text-sm text-slate-500">Gmail៖ បើក 2-Step Verification រួចបង្កើត «App Password» (myaccount.google.com/apppasswords) ហើយប្រើវាជាពាក្យសម្ងាត់ (មិនមែនពាក្យសម្ងាត់ Gmail ធម្មតាទេ)។</div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button className="btn btn-green" onClick={saveBk}>💾 រក្សាទុកការកំណត់ Backup</button>
+            <button className="btn btn-blue" disabled={busy === 'bk'} onClick={sendBk}>{busy === 'bk' ? 'កំពុងផ្ញើ...' : '📤 ផ្ញើ Backup សាកល្បងឥឡូវ'}</button>
+            {bk.bk_last ? <span className="text-sm text-slate-600">ចុងក្រោយ៖ {bk.bk_last}</span> : null}
           </div>
         </div>
         {Object.entries(LABELS).map(([kind, label]) => (

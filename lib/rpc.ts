@@ -6,7 +6,8 @@ import { finance, reports } from './svc/reports';
 import { data } from './svc/data';
 import { usersSvc } from './svc/users';
 import { images } from './svc/images';
+import { backup } from './svc/backup';
 
 export const REGISTRY: Record<string, (a: any, u?: any) => Promise<any>> = {
-  ...core, ...stock, ...invoices, ...credit, ...finance, ...reports, ...data, ...usersSvc, ...images,
+  ...core, ...stock, ...invoices, ...credit, ...finance, ...reports, ...data, ...usersSvc, ...images, ...backup,
 };

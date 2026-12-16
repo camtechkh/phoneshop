@@ -178,3 +178,13 @@ export const variantLabel = (v?: { color?: string; size?: string } | null) => (v
 export function findVariant(vs: Variant[] | undefined, color?: string, size?: string) {
   return (vs || []).find((v) => (v.color || '') === (color || '') && (v.size || '') === (size || ''));
 }
+
+// ប្រទេសកំណើតទំនិញ [ឈ្មោះ, កូដ ISO]
+export const COUNTRIES: [string, string][] = [
+  ['កម្ពុជា', 'KH'], ['ចិន', 'CN'], ['សហរដ្ឋអាមេរិក', 'US'], ['ថៃ', 'TH'], ['វៀតណាម', 'VN'], ['កូរ៉េខាងត្បូង', 'KR'], ['ជប៉ុន', 'JP'], ['ឥណ្ឌា', 'IN'],
+  ['ឥណ្ឌូនេស៊ី', 'ID'], ['ម៉ាឡេស៊ី', 'MY'], ['សិង្ហបុរី', 'SG'], ['ហុងកុង', 'HK'], ['តៃវ៉ាន់', 'TW'], ['ហ្វីលីពីន', 'PH'], ['ឡាវ', 'LA'], ['មីយ៉ាន់ម៉ា', 'MM'],
+  ['អាល្លឺម៉ង់', 'DE'], ['បារាំង', 'FR'], ['អង់គ្លេស', 'GB'], ['អ៊ីតាលី', 'IT'], ['អេស្ប៉ាញ', 'ES'], ['ហូឡង់', 'NL'], ['ស៊ុយអែត', 'SE'], ['ហ្វាំងឡង់', 'FI'],
+  ['អូស្ត្រាលី', 'AU'], ['កាណាដា', 'CA'], ['ម៉ិកស៊ិក', 'MX'], ['ប្រេស៊ីល', 'BR'], ['ទួរគី', 'TR'], ['អាហ្រ្វិកខាងត្បូង', 'ZA'], ['ដូប៉ៃ (អារ៉ាប់រួម)', 'AE'], ['ហុងគ្រី', 'HU'],
+];
+export const countryCode = (name: string) => COUNTRIES.find(([n]) => n === name.trim())?.[1] || '';
+export const originText = (p: { origin?: string; origin_code?: string }) => [p.origin, p.origin_code ? `(${p.origin_code})` : ''].filter(Boolean).join(' ');

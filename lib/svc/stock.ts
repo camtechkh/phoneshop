@@ -43,12 +43,12 @@ export const stock = {
     need(a.code, 'សូមបញ្ចូលលេខកូដ'); need(a.name, 'សូមបញ្ចូលឈ្មោះទំនិញ');
     const code = String(a.code).trim();
     const vals = [code, String(a.name).trim(), a.brand || '', a.category || '', a.model || '', a.unit || 'គ្រឿង', Number(a.cost) || 0, Number(a.price) || 0,
-      Number(a.wholesale) || 0, Number(a.min_stock) || 0, a.color || '', Number(a.warranty) || 0, !!a.track_imei, a.note || ''];
+      Number(a.wholesale) || 0, Number(a.min_stock) || 0, a.color || '', Number(a.warranty) || 0, !!a.track_imei, a.note || '', String(a.origin || '').trim(), String(a.origin_code || '').trim().toUpperCase()];
     if (a.isNew) {
       if (await q1(`SELECT 1 FROM products WHERE code=$1`, [code])) throw new Error('លេខកូដនេះមានរួចហើយ');
-      await q(`INSERT INTO products(code,name,brand,category,model,unit,cost,price,wholesale,min_stock,color,warranty,track_imei,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, vals);
+      await q(`INSERT INTO products(code,name,brand,category,model,unit,cost,price,wholesale,min_stock,color,warranty,track_imei,note,origin,origin_code) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, vals);
     } else {
-      await q(`UPDATE products SET name=$2,brand=$3,category=$4,model=$5,unit=$6,cost=$7,price=$8,wholesale=$9,min_stock=$10,color=$11,warranty=$12,track_imei=$13,note=$14 WHERE code=$1`, vals);
+      await q(`UPDATE products SET name=$2,brand=$3,category=$4,model=$5,unit=$6,cost=$7,price=$8,wholesale=$9,min_stock=$10,color=$11,warranty=$12,track_imei=$13,note=$14,origin=$15,origin_code=$16 WHERE code=$1`, vals);
     }
     // ជម្រើសពណ៌ / ទំហំ ដែលមានតម្លៃផ្សេងគ្នា (ជំនួសទាំងអស់)
     if (Array.isArray(a.variants)) {

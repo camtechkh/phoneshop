@@ -6,9 +6,9 @@ import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { useSettings } from '@/components/Shell';
-import { money, num } from '@/lib/util';
+import { COUNTRIES, countryCode, money, num, originText } from '@/lib/util';
 
-const empty = { code: '', name: '', brand: '', category: '', model: '', unit: 'គ្រឿង', cost: '', price: '', wholesale: '', min_stock: '', color: '', warranty: '', track_imei: false, note: '', variants: [] as any[] };
+const empty = { code: '', name: '', brand: '', category: '', model: '', unit: 'គ្រឿង', cost: '', price: '', wholesale: '', min_stock: '', color: '', warranty: '', track_imei: false, note: '', origin: '', origin_code: '', variants: [] as any[] };
 
 const priceText = (r: any) => {
   const ps = (r.variants || []).map((v: any) => Number(v.price)).filter((x: number) => x > 0);
@@ -22,9 +22,10 @@ export default function Products() {
   const { lists } = useSettings();
   const [f, set] = useFilter({});
   const [cat, setCat] = useState('');
+  const [ctry, setCtry] = useState('');
   const [edit, setEdit] = useState<any>(null);
   const [del, setDel] = useState<any>(null);
-  const rows = (data || []).filter((p) => (!cat || p.category === cat) && (!f.q || `${p.code} ${p.name} ${p.brand} ${p.model} ${p.color}`.toLowerCase().includes(f.q.toLowerCase())));
+  const rows = (data || []).filter((p) => (!cat || p.category === cat) && (!ctry || p.origin === ctry) && (!f.q || `${p.code} ${p.name} ${p.brand} ${p.model} ${p.color} ${p.origin} ${p.origin_code}`.toLowerCase().includes(f.q.toLowerCase())));
   const open = async (p?: any) => {
     if (p) setEdit({ ...p, isNew: false, variants: (p.variants || []).map((v: any) => ({ ...v })) });
     else setEdit({ ...empty, code: await api('products.nextCode'), unit: lists.unit?.[0] || 'គ្រឿង', isNew: true });
@@ -38,11 +39,12 @@ export default function Products() {
     <div>
       <PageHead title="មុខទំនិញ" icon="📱"><button className="btn btn-green" onClick={() => open()}>＋ បន្ថែមទំនិញ</button></PageHead>
       <FilterBar f={f} set={set} periods={[]} searchPh="កូដ ឈ្មោះ ម៉ាក ម៉ូដែល...">
+        <div className="w-44"><Select value={ctry} onChange={setCtry} placeholder="ប្រទេសទាំងអស់" options={Array.from(new Set((data || []).map((p) => p.origin).filter(Boolean)))} /></div>
         <div className="w-44"><Select value={cat} onChange={setCat} placeholder="ប្រភេទទាំងអស់" options={lists.category || []} /></div>
       </FilterBar>
       <DataTable bulk={{ key: (r: any) => r.code, run: (rs: any[]) => bulkDelete(rs, 'products.delete', (r: any) => ({ code: r.code }), reload) }} title="បញ្ជីមុខទំនិញ" rows={rows} loading={loading} landscape cols={[
         { key: 'thumb', label: 'រូប', noExport: true, render: (r) => (r.thumb ? <img src={r.thumb} alt="" className="h-11 w-11 cursor-pointer rounded-lg border object-cover" onClick={(e) => { e.stopPropagation(); open(r); }} /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-300">📷</div>) },
-        { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' },
+        { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' }, { key: 'origin', label: 'ប្រទេស', render: (r) => originText(r), text: (r) => originText(r) },
         { key: 'unit', label: 'ខ្នាត' }, { key: 'cost', label: 'តម្លៃដើម', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => priceText(r), text: (r) => priceText(r) },
         { key: 'variants', label: 'ពណ៌/ទំហំ', align: 'c', render: (r) => ((r.variants || []).length ? `${r.variants.length} ជម្រើស` : ''), text: (r) => ((r.variants || []).length ? `${r.variants.length}` : '') },
@@ -71,6 +73,11 @@ export default function Products() {
             <Field label="តម្លៃលក់ដុំ ($)"><NumInput value={edit.wholesale} onChange={(v) => u('wholesale', v)} /></Field>
             <Field label="ស្ដុកអប្បបរមា"><NumInput value={edit.min_stock} onChange={(v) => u('min_stock', v)} /></Field>
             <Field label="ពណ៌"><input className="inp" value={edit.color} onChange={(e) => u('color', e.target.value)} /></Field>
+            <Field label="ប្រទេសកំណើត (រើស ឬវាយ)">
+              <input className="inp" list="countries" value={edit.origin} placeholder="ឧ. ចិន" onChange={(e) => { const n = e.target.value; setEdit((o: any) => ({ ...o, origin: n, origin_code: countryCode(n) || o.origin_code })); }} />
+              <datalist id="countries">{COUNTRIES.map(([n, c]) => <option key={c} value={n}>{c}</option>)}</datalist>
+            </Field>
+            <Field label="កូដប្រទេស (ឧ. CN)"><input className="inp uppercase" maxLength={6} value={edit.origin_code} placeholder="CN" onChange={(e) => u('origin_code', e.target.value.toUpperCase())} /></Field>
             <Field label="ការធានា (ខែ)"><NumInput value={edit.warranty} onChange={(v) => u('warranty', v)} /></Field>
             <label className="col-span-2 flex items-center gap-2 pt-5 text-sm md:col-span-3"><input type="checkbox" checked={edit.track_imei} onChange={(e) => u('track_imei', e.target.checked)} className="h-4 w-4" />តាមដាន IMEI / Serial (ទូរស័ព្ទ ថេប្លេត — លក់បានតែ IMEI ដែលមានក្នុងស្ដុក)</label>
             <Field label="កំណត់ចំណាំ" className="col-span-2 md:col-span-3"><input className="inp" value={edit.note} onChange={(e) => u('note', e.target.value)} /></Field>

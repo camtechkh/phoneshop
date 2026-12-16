@@ -40,7 +40,7 @@ const RULES: [RegExp, string[]][] = [
   [/^history\./, ['sales']], [/^(products|devices|stockout)\./, ['stock']], [/^(suppliers|customers)\./, ['parties']],
   [/^(contracts|schedule|collect)\./, ['installment']], [/^repairs\./, ['repair']], [/^(income|expense)\./, ['finance']],
   [/^report\./, ['reports']], [/^closing\./, ['closing']], [/^dash\./, ['dashboard']], [/^staff\./, ['staff']],
-  [/^(settings|lists|data)\./, ['settings']], [/^(users|roles)\./, ['users']],
+  [/^(settings|lists|data|backup)\./, ['settings']], [/^(users|roles)\./, ['users']],
 ];
 export function actionModules(action: string, arg?: any): string[] | null {
   if (action.startsWith('auth.')) return null;

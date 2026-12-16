@@ -17,7 +17,7 @@ export const data = {
   'data.export': async () => {
     const out: Record<string, any[]> = {};
     for (const t of TABLES) out[t] = await q(`SELECT * FROM ${t}`);
-    out.settings = await q(`SELECT * FROM settings WHERE key<>'pin'`);
+    out.settings = await q(`SELECT * FROM settings WHERE key<>'pin' AND key<>'smtp_pass'`);
     return { app: 'phoneshop', version: 1, exported_at: new Date().toISOString(), tables: out };
   },
   'data.import': async (a: { tables: Record<string, any[]> }) => {
@@ -106,6 +106,9 @@ async function loadSample(step: number) {
   if (step === 1) {
     await resetAll();
     for (const p of P) await q(`INSERT INTO products(code,name,brand,category,model,cost,price,wholesale,min_stock,color,warranty,track_imei) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, p);
+    const ORG: Record<string, [string, string]> = { P001: ['ចិន', 'CN'], P002: ['ចិន', 'CN'], P003: ['វៀតណាម', 'VN'], P004: ['វៀតណាម', 'VN'], P005: ['ចិន', 'CN'], P006: ['ចិន', 'CN'], P007: ['ឥណ្ឌា', 'IN'], P008: ['ចិន', 'CN'], P009: ['ចិន', 'CN'], P010: ['ចិន', 'CN'],
+      A001: ['ចិន', 'CN'], A002: ['ចិន', 'CN'], A003: ['វៀតណាម', 'VN'], A004: ['ចិន', 'CN'], A005: ['ចិន', 'CN'], A006: ['ចិន', 'CN'], A007: ['ចិន', 'CN'], G001: ['ចិន', 'CN'], G002: ['ចិន', 'CN'], G003: ['កូរ៉េខាងត្បូង', 'KR'] };
+    for (const [code, o] of Object.entries(ORG)) await q(`UPDATE products SET origin=$2, origin_code=$3 WHERE code=$1`, [code, o[0], o[1]]);
     for (const [code, vs] of Object.entries(VAR)) for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6)`, [code, ...v]);
     for (const x of SUP) await q(`INSERT INTO suppliers(name,phone,address) VALUES($1,$2,$3)`, x);
     for (const x of [['S001', 'សុខា', 'អ្នកគ្រប់គ្រង', '012 111 222', 450], ['S002', 'វិបុល', 'អ្នកលក់', '012 222 333', 250], ['S003', 'រតនា', 'ជាងជួសជុល', '012 333 444', 300], ['S004', 'ស្រីនាង', 'គណនេយ្យ', '012 444 555', 280]])
