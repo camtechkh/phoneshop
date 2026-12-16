@@ -17,7 +17,7 @@ export const data = {
   'data.export': async () => {
     const out: Record<string, any[]> = {};
     for (const t of TABLES) out[t] = await q(`SELECT * FROM ${t}`);
-    out.settings = await q(`SELECT * FROM settings WHERE key<>'pin' AND key<>'smtp_pass'`);
+    out.settings = await q(`SELECT * FROM settings WHERE key<>'pin' AND key<>'smtp_pass' AND key<>'bk_resend_key'`);
     return { app: 'phoneshop', version: 1, exported_at: new Date().toISOString(), tables: out };
   },
   'data.import': async (a: { tables: Record<string, any[]> }) => {

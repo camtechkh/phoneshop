@@ -24,13 +24,14 @@ export default function Settings() {
   const pickSize = (z: string) => { setSize(z); try { localStorage.setItem('ps_size', z); } catch { /* */ } document.documentElement.style.fontSize = z + 'px'; };
   const [bk, setBk] = useState<Record<string, string>>({});
   const [bkPass, setBkPass] = useState('');
+  const [bkKey, setBkKey] = useState('');
   const loadBk = () => api('backup.get', {}).then(setBk).catch(() => {});
   useEffect(() => { loadBk(); }, []);
   const ub = (k: string, x: string) => setBk((o) => ({ ...o, [k]: x }));
-  const saveBk = async () => { if (await act(() => api('backup.save', { ...bk, smtp_pass: bkPass }), 'បានរក្សាទុកការកំណត់ Backup')) { setBkPass(''); loadBk(); } };
+  const saveBk = async () => { if (await act(() => api('backup.save', { ...bk, smtp_pass: bkPass, bk_resend_key: bkKey }), 'បានរក្សាទុកការកំណត់ Backup')) { setBkPass(''); setBkKey(''); loadBk(); } };
   const sendBk = async () => {
     setBusy('bk');
-    try { await api('backup.save', { ...bk, smtp_pass: bkPass }); setBkPass(''); const r: any = await api('backup.send', {}); toast(`បានផ្ញើ Backup ទៅ Email (${r.rows} ជួរ)`); } catch (e: any) { toast(e.message, 'err'); }
+    try { await api('backup.save', { ...bk, smtp_pass: bkPass, bk_resend_key: bkKey }); setBkPass(''); setBkKey(''); const r: any = await api('backup.send', {}); toast(`បានផ្ញើ Backup ទៅ Email (${r.rows} ជួរ)`); } catch (e: any) { toast(e.message, 'err'); }
     setBusy(''); loadBk();
   };
   const [newItem, setNewItem] = useState<Record<string, string>>({});
@@ -141,15 +142,33 @@ export default function Settings() {
             <div className="self-end pb-2 text-sm text-slate-500">⏰ ផ្ញើនៅម៉ោង 00:00 (ពាក់កណ្ដាលអធ្រាត្រ ម៉ោងកម្ពុជា)</div>
           </div>
           <div className="mt-3 rounded-lg border bg-slate-50 p-3">
-            <div className="mb-2 text-sm font-medium">Email សម្រាប់ផ្ញើ (SMTP) — ឧទាហរណ៍ Gmail</div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <Field label="SMTP Host"><input className="inp" value={bk.smtp_host || ''} placeholder="smtp.gmail.com" onChange={(e) => ub('smtp_host', e.target.value)} /></Field>
-              <Field label="Port"><input className="inp" value={bk.smtp_port || ''} placeholder="587" onChange={(e) => ub('smtp_port', e.target.value)} /></Field>
-              <Field label="ឈ្មោះអ្នកផ្ញើ (From)"><input className="inp" value={bk.smtp_from || ''} placeholder="Phone Shop <you@gmail.com>" onChange={(e) => ub('smtp_from', e.target.value)} /></Field>
-              <Field label="Email / Username"><input className="inp" value={bk.smtp_user || ''} placeholder="you@gmail.com" onChange={(e) => ub('smtp_user', e.target.value)} /></Field>
-              <Field label={`ពាក្យសម្ងាត់ App Password${bk.has_pass ? ' (មានរួចហើយ — ទុកទទេបើមិនប្ដូរ)' : ''}`} className="md:col-span-2"><input type="password" className="inp" value={bkPass} autoComplete="new-password" onChange={(e) => setBkPass(e.target.value)} /></Field>
+            <div className="mb-2 flex flex-wrap gap-2 text-sm">
+              <button type="button" className={`rounded-lg px-3 py-1 ${(bk.bk_provider || 'resend') === 'resend' ? 'bg-brand text-white' : 'border bg-white'}`} onClick={() => ub('bk_provider', 'resend')}>⚡ ងាយ (Resend — ដាក់ Key តែមួយ)</button>
+              <button type="button" className={`rounded-lg px-3 py-1 ${bk.bk_provider === 'smtp' ? 'bg-brand text-white' : 'border bg-white'}`} onClick={() => ub('bk_provider', 'smtp')}>⚙ កម្រិតខ្ពស់ (SMTP / Gmail)</button>
             </div>
-            <div className="mt-2 text-sm text-slate-500">Gmail៖ បើក 2-Step Verification រួចបង្កើត «App Password» (myaccount.google.com/apppasswords) ហើយប្រើវាជាពាក្យសម្ងាត់ (មិនមែនពាក្យសម្ងាត់ Gmail ធម្មតាទេ)។</div>
+            {(bk.bk_provider || 'resend') === 'resend' ? (
+              <div>
+                <Field label={`Resend API Key${bk.has_key ? ' (មានរួចហើយ — ទុកទទេបើមិនប្ដូរ)' : ''}`}><input type="password" className="inp" value={bkKey} placeholder="re_xxxxxxxx" autoComplete="new-password" onChange={(e) => setBkKey(e.target.value)} /></Field>
+                <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-slate-600">
+                  <li>ចុះឈ្មោះឥតគិតថ្លៃនៅ <b>resend.com</b> (ប្រើ Email ដែលចង់ទទួល Backup)</li>
+                  <li>ចូល <b>API Keys → Create API Key</b> រួចចម្លង Key (re_...) មកដាក់ខាងលើ</li>
+                  <li>ដាក់ Email ដដែលនោះក្នុងប្រអប់ «Email ទទួល» រួចចុច ផ្ញើសាកល្បង</li>
+                </ol>
+                <div className="mt-1 text-sm text-slate-500">ចំណាំ៖ គ្មានដែន (domain) ផ្ទាល់ខ្លួន Resend អនុញ្ញាតឲ្យផ្ញើតែទៅ Email ដែលបានចុះឈ្មោះប៉ុណ្ណោះ — គ្រប់គ្រាន់សម្រាប់ Backup។</div>
+              </div>
+            ) : (
+              <div>
+                <div className="mb-2 text-sm font-medium">Email សម្រាប់ផ្ញើ (SMTP) — ឧទាហរណ៍ Gmail</div>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <Field label="SMTP Host"><input className="inp" value={bk.smtp_host || ''} placeholder="smtp.gmail.com" onChange={(e) => ub('smtp_host', e.target.value)} /></Field>
+                  <Field label="Port"><input className="inp" value={bk.smtp_port || ''} placeholder="587" onChange={(e) => ub('smtp_port', e.target.value)} /></Field>
+                  <Field label="ឈ្មោះអ្នកផ្ញើ (From)"><input className="inp" value={bk.smtp_from || ''} placeholder="Phone Shop <you@gmail.com>" onChange={(e) => ub('smtp_from', e.target.value)} /></Field>
+                  <Field label="Email / Username"><input className="inp" value={bk.smtp_user || ''} placeholder="you@gmail.com" onChange={(e) => ub('smtp_user', e.target.value)} /></Field>
+                  <Field label={`ពាក្យសម្ងាត់ App Password${bk.has_pass ? ' (មានរួចហើយ — ទុកទទេបើមិនប្ដូរ)' : ''}`} className="md:col-span-2"><input type="password" className="inp" value={bkPass} autoComplete="new-password" onChange={(e) => setBkPass(e.target.value)} /></Field>
+                </div>
+                <div className="mt-2 text-sm text-slate-500">Gmail៖ បើក 2-Step Verification រួចបង្កើត «App Password» (myaccount.google.com/apppasswords) ហើយប្រើវាជាពាក្យសម្ងាត់។</div>
+              </div>
+            )}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button className="btn btn-green" onClick={saveBk}>💾 រក្សាទុកការកំណត់ Backup</button>
