@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { act, api, toast, useData } from '@/lib/client';
 import { Field, Modal, NumInput, PageHead, Select } from '@/components/ui';
 import { useSettings } from '@/components/Shell';
-import { lineAmount, money, num, r2, riel, todayStr } from '@/lib/util';
+import { findVariant, lineAmount, money, num, r2, riel, todayStr } from '@/lib/util';
 
-type Line = { code: string; name: string; unit: string; qty: string; price: string; discount: string; free: boolean; track: boolean; imeis: string[]; imeiText: string; stock: number; cost: number; price2: number };
+type Line = { code: string; name: string; unit: string; qty: string; price: string; discount: string; free: boolean; track: boolean; imeis: string[]; imeiText: string; stock: number; cost: number; price2: number; variants: any[]; color: string; size: string };
 
 export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
   const sale = kind === 'sale';
@@ -40,12 +40,26 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
   const add = (p: any) => {
     setQ('');
     setLines((ls) => {
+      const hasV = (p.variants || []).length > 0;
       const i = ls.findIndex((l) => l.code === p.code);
-      if (i >= 0 && !p.track_imei) return ls.map((l, k) => (k === i ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l));
+      if (i >= 0 && !p.track_imei && !hasV) return ls.map((l, k) => (k === i ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l));
       const price = sale ? (wholesale && p.wholesale > 0 ? p.wholesale : p.price) : p.cost;
-      return [...ls, { code: p.code, name: p.name, unit: p.unit, qty: p.track_imei ? '0' : '1', price: String(price), discount: '', free: false, track: p.track_imei, imeis: [], imeiText: '', stock: p.stock, cost: p.cost, price2: p.price }];
+      return [...ls, { code: p.code, name: p.name, unit: p.unit, qty: p.track_imei ? '0' : '1', price: String(price), discount: '', free: false, track: p.track_imei, imeis: [], imeiText: '', stock: p.stock, cost: p.cost, price2: p.price, variants: p.variants || [], color: '', size: '' }];
     });
   };
+  // ជ្រើសពណ៌ / ទំហំ → តម្លៃចេញស្វ័យប្រវត្តិ
+  const pickVariant = (i: number, k: Partial<Pick<Line, 'color' | 'size'>>) => setLines((ls) => ls.map((l, x) => {
+    if (x !== i) return l;
+    let color = k.color ?? l.color, size = k.size ?? l.size;
+    const colors = Array.from(new Set(l.variants.map((v) => v.color)));
+    const sizesFor = (c: string) => Array.from(new Set(l.variants.filter((v) => v.color === c).map((v) => v.size)));
+    if (k.color !== undefined && !sizesFor(color).includes(size)) size = sizesFor(color).length === 1 ? sizesFor(color)[0] : '';
+    if (colors.length === 1) color = colors[0];
+    const v = findVariant(l.variants, color, size);
+    const nl = { ...l, color, size };
+    if (v) { nl.price = String(sale ? (wholesale && v.wholesale > 0 ? v.wholesale : v.price) : (v.cost > 0 ? v.cost : l.cost)); nl.cost = v.cost > 0 ? v.cost : l.cost; }
+    return nl;
+  }));
   const upd = (i: number, k: Partial<Line>) => setLines((ls) => ls.map((l, x) => (x === i ? { ...l, ...k } : l)));
   const total = r2(lines.reduce((t, l) => t + lineAmount({ qty: Number(l.qty) || 0, price: Number(l.price) || 0, discount: Number(l.discount) || 0, free: l.free }), 0));
   const paidUsd = payMode === 'full' ? total : (Number(paid) || 0) + (Number(paidKhr) || 0) / rate;
@@ -69,11 +83,13 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
   const reset = () => { setLines([]); setParty(''); setPhone(''); setAddress(''); setNote(''); setPaid(''); setPaidKhr(''); setPayMode('full'); setDate(todayStr()); };
   const save = async () => {
     if (!lines.length) return toast('សូមបន្ថែមទំនិញ', 'err');
+    const bad = lines.find((l) => l.variants.length && !findVariant(l.variants, l.color, l.size));
+    if (bad && sale) return toast(`សូមជ្រើសពណ៌ / ទំហំ របស់ «${bad.name}»`, 'err');
     setBusy(true);
     try {
       const r: any = await api(sale ? 'sales.create' : 'buys.create', {
         date, party: party.trim() || (sale ? 'អតិថិជនទូទៅ' : ''), phone, address, staff: staffName, method, note, pay_mode: payMode, paid: Number(paid) || 0, paid_khr: Number(paidKhr) || 0,
-        lines: lines.map((l) => ({ code: l.code, qty: Number(l.qty) || 0, price: Number(l.price) || 0, discount: Number(l.discount) || 0, free: l.free, imeis: l.imeis, unit: l.unit })),
+        lines: lines.map((l) => ({ code: l.code, qty: Number(l.qty) || 0, price: Number(l.price) || 0, discount: Number(l.discount) || 0, free: l.free, imeis: l.imeis, unit: l.unit, color: l.color, size: l.size })),
       });
       setDone(r);
       reset();
@@ -116,6 +132,23 @@ export default function TradeForm({ kind }: { kind: 'sale' | 'buy' }) {
                   <tr key={l.code + i} className="align-top">
                     <td className="td">
                       <div className="font-medium">{l.name} <span className="text-sm text-slate-400">{l.code}</span></div>
+                      {l.variants.length ? (
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {Array.from(new Set(l.variants.map((v) => v.color))).filter(Boolean).length ? (
+                            <select className="inp !w-auto !py-0.5" value={l.color} onChange={(e) => pickVariant(i, { color: e.target.value })}>
+                              <option value="">— ពណ៌ —</option>
+                              {Array.from(new Set(l.variants.map((v) => v.color))).filter(Boolean).map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          ) : null}
+                          {Array.from(new Set(l.variants.map((v) => v.size))).filter(Boolean).length ? (
+                            <select className="inp !w-auto !py-0.5" value={l.size} onChange={(e) => pickVariant(i, { size: e.target.value })}>
+                              <option value="">— ទំហំ —</option>
+                              {Array.from(new Set(l.variants.filter((v) => !l.color || v.color === l.color).map((v) => v.size))).filter(Boolean).map((z) => <option key={z} value={z}>{z}</option>)}
+                            </select>
+                          ) : null}
+                          {!findVariant(l.variants, l.color, l.size) ? <span className="text-sm text-amber-600">⚠ ជ្រើសពណ៌/ទំហំ</span> : null}
+                        </div>
+                      ) : null}
                       {sale && !l.track && l.stock < (Number(l.qty) || 0) ? <div className="text-sm text-rose-600">⚠ ស្ដុកមាន {num(l.stock)}</div> : null}
                       {l.track && sale ? (
                         <div className="mt-1 flex flex-wrap items-center gap-1">

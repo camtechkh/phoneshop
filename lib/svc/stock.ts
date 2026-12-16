@@ -6,6 +6,7 @@ SELECT p.*,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
   COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty,
+  COALESCE((SELECT json_agg(json_build_object('color',v.color,'size',v.size,'cost',v.cost::float,'price',v.price::float,'wholesale',v.wholesale::float) ORDER BY v.color, v.size) FROM product_variants v WHERE v.product_code=p.code),'[]'::json) AS variants,
   /*THUMB*/ 0 AS photos
 FROM products p`;
 
@@ -48,7 +49,19 @@ export const stock = {
       await q(`INSERT INTO products(code,name,brand,category,model,unit,cost,price,wholesale,min_stock,color,warranty,track_imei,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, vals);
     } else {
       await q(`UPDATE products SET name=$2,brand=$3,category=$4,model=$5,unit=$6,cost=$7,price=$8,wholesale=$9,min_stock=$10,color=$11,warranty=$12,track_imei=$13,note=$14 WHERE code=$1`, vals);
-      await q(`UPDATE invoice_lines SET name=$2 WHERE code=$1 AND false`, [code, a.name]);
+    }
+    // ជម្រើសពណ៌ / ទំហំ ដែលមានតម្លៃផ្សេងគ្នា (ជំនួសទាំងអស់)
+    if (Array.isArray(a.variants)) {
+      const seen = new Set<string>();
+      const vs = a.variants.map((v: any) => ({ color: String(v.color || '').trim(), size: String(v.size || '').trim(), cost: Number(v.cost) || 0, price: Number(v.price) || 0, wholesale: Number(v.wholesale) || 0 }))
+        .filter((v: any) => v.color || v.size);
+      for (const v of vs) {
+        const k = v.color.toLowerCase() + '|' + v.size.toLowerCase();
+        if (seen.has(k)) throw new Error(`ជម្រើស «${[v.color, v.size].filter(Boolean).join(' · ')}» ស្ទួន`);
+        seen.add(k);
+      }
+      await q(`DELETE FROM product_variants WHERE product_code=$1`, [code]);
+      for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6)`, [code, v.color, v.size, v.cost, v.price, v.wholesale]);
     }
     return true;
   },
@@ -56,6 +69,7 @@ export const stock = {
     const u = await q1(`SELECT (SELECT count(*) FROM invoice_lines WHERE code=$1)+(SELECT count(*) FROM stock_out WHERE code=$1)+(SELECT count(*) FROM devices WHERE product_code=$1) c`, [a.code]);
     if (u.c > 0) throw new Error('មិនអាចលុបបាន ព្រោះទំនិញនេះមានប្រតិបត្តិការរួចហើយ');
     await q(`DELETE FROM images WHERE owner_type='product' AND owner_id=$1`, [a.code]);
+    await q(`DELETE FROM product_variants WHERE product_code=$1`, [a.code]);
     await q(`DELETE FROM products WHERE code=$1`, [a.code]);
     return true;
   },

@@ -171,3 +171,10 @@ export function rateText(rate: number, ik: string) {
   if (ik === 'a') return '$' + (Number(rate) || 0).toFixed(2) + ' សរុប';
   return `${rate}${IKINDS.find((x) => x.k === ik)?.label || '% ក្នុង ១ ខែ'}`;
 }
+
+// ជម្រើសពណ៌ / ទំហំ របស់ទំនិញ
+export type Variant = { color: string; size: string; cost: number; price: number; wholesale: number };
+export const variantLabel = (v?: { color?: string; size?: string } | null) => (v ? [v.color, v.size].filter(Boolean).join(' · ') : '');
+export function findVariant(vs: Variant[] | undefined, color?: string, size?: string) {
+  return (vs || []).find((v) => (v.color || '') === (color || '') && (v.size || '') === (size || ''));
+}

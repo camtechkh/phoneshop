@@ -1,5 +1,5 @@
 import { q, q1, tx, nextCode } from '../db';
-import { r2, todayStr, addMonths, schedStatus, diffDays, addDays, periodRange, FREQS, periodDays, interestAmount, buildDates, freqLabel, freqUnit, rateText } from '../util';
+import { r2, todayStr, addMonths, schedStatus, diffDays, addDays, periodRange, FREQS, periodDays, interestAmount, buildDates, freqLabel, freqUnit, rateText, findVariant, variantLabel } from '../util';
 import { productsWithStock } from './stock';
 
 const CT_SUM = `
@@ -69,6 +69,10 @@ export const credit = {
     if (rate < 0 || (ik !== 'a' && rate > 100) || (ik === 'a' && rate >= price)) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
     const prod = (await productsWithStock('WHERE p.code=$1', [a.product_code]))[0];
     if (!prod) throw new Error('រកមិនឃើញទំនិញ');
+    const vr = a.color || a.size ? findVariant(prod.variants, a.color, a.size) : undefined;
+    if ((a.color || a.size) && !vr) throw new Error('មិនមានជម្រើសពណ៌ / ទំហំនេះសម្រាប់ទំនិញនេះ');
+    if (!vr && (prod.variants || []).length) throw new Error('សូមជ្រើសពណ៌ / ទំហំ');
+    const vlabel = vr ? variantLabel(vr) : '';
     const imei = String(a.imei || '').trim();
     if (prod.track_imei && !imei) throw new Error('ទំនិញនេះត្រូវមាន IMEI / Serial');
     const date = a.date || todayStr();
@@ -88,9 +92,9 @@ export const credit = {
       const code = await nextCode(c, 'CT', 'CT-', 4);
       const total = r2(price - down + interestAmount(price - down, rate, ik, freq, step, months));
       await c.query(
-        `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note,freq,step_days,skip,interest_kind)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
-        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '', freq, step, '', ik]);
+        `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note,freq,step_days,skip,interest_kind,variant)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
+        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, vlabel ? `${prod.name} (${vlabel})` : prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '', freq, step, '', ik, vlabel]);
       const mo = r2(total / months);
       let left = total;
       for (let i = 1; i <= months; i++) {

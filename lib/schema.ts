@@ -113,6 +113,18 @@ ALTER TABLE contracts ADD COLUMN IF NOT EXISTS freq text NOT NULL DEFAULT 'month
 ALTER TABLE contracts ADD COLUMN IF NOT EXISTS step_days int NOT NULL DEFAULT 30;
 ALTER TABLE contracts ADD COLUMN IF NOT EXISTS skip text NOT NULL DEFAULT '';
 ALTER TABLE contracts ADD COLUMN IF NOT EXISTS interest_kind text NOT NULL DEFAULT 'm';
+CREATE TABLE IF NOT EXISTS product_variants(
+  id serial PRIMARY KEY,
+  product_code text NOT NULL,
+  color text NOT NULL DEFAULT '',
+  size text NOT NULL DEFAULT '',
+  cost numeric NOT NULL DEFAULT 0,
+  price numeric NOT NULL DEFAULT 0,
+  wholesale numeric NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS product_variants_code ON product_variants(product_code);
+ALTER TABLE invoice_lines ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
+ALTER TABLE contracts ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS schedule_ct ON schedule(contract, no);
 CREATE INDEX IF NOT EXISTS schedule_due ON schedule(due);
 CREATE TABLE IF NOT EXISTS repairs(

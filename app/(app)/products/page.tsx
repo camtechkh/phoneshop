@@ -8,7 +8,14 @@ import { DataTable } from '@/components/DataTable';
 import { useSettings } from '@/components/Shell';
 import { money, num } from '@/lib/util';
 
-const empty = { code: '', name: '', brand: '', category: '', model: '', unit: 'គ្រឿង', cost: '', price: '', wholesale: '', min_stock: '', color: '', warranty: '', track_imei: false, note: '' };
+const empty = { code: '', name: '', brand: '', category: '', model: '', unit: 'គ្រឿង', cost: '', price: '', wholesale: '', min_stock: '', color: '', warranty: '', track_imei: false, note: '', variants: [] as any[] };
+
+const priceText = (r: any) => {
+  const ps = (r.variants || []).map((v: any) => Number(v.price)).filter((x: number) => x > 0);
+  if (!ps.length) return money(r.price);
+  const a = Math.min(...ps), b = Math.max(...ps);
+  return a === b ? money(a) : `${money(a)} – ${money(b)}`;
+};
 
 export default function Products() {
   const { data, reload, loading } = useData<any[]>('products.list', {});
@@ -19,7 +26,7 @@ export default function Products() {
   const [del, setDel] = useState<any>(null);
   const rows = (data || []).filter((p) => (!cat || p.category === cat) && (!f.q || `${p.code} ${p.name} ${p.brand} ${p.model} ${p.color}`.toLowerCase().includes(f.q.toLowerCase())));
   const open = async (p?: any) => {
-    if (p) setEdit({ ...p, isNew: false });
+    if (p) setEdit({ ...p, isNew: false, variants: (p.variants || []).map((v: any) => ({ ...v })) });
     else setEdit({ ...empty, code: await api('products.nextCode'), unit: lists.unit?.[0] || 'គ្រឿង', isNew: true });
   };
   const im = useRef<ImageManagerHandle>(null);
@@ -37,7 +44,8 @@ export default function Products() {
         { key: 'thumb', label: 'រូប', noExport: true, render: (r) => (r.thumb ? <img src={r.thumb} alt="" className="h-11 w-11 cursor-pointer rounded-lg border object-cover" onClick={(e) => { e.stopPropagation(); open(r); }} /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-300">📷</div>) },
         { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' },
         { key: 'unit', label: 'ខ្នាត' }, { key: 'cost', label: 'តម្លៃដើម', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },
-        { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => money(r.price), text: (r) => r.price },
+        { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => priceText(r), text: (r) => priceText(r) },
+        { key: 'variants', label: 'ពណ៌/ទំហំ', align: 'c', render: (r) => ((r.variants || []).length ? `${r.variants.length} ជម្រើស` : ''), text: (r) => ((r.variants || []).length ? `${r.variants.length}` : '') },
         { key: 'wholesale', label: 'លក់ដុំ', align: 'r', render: (r) => money(r.wholesale), text: (r) => r.wholesale },
         { key: 'stock', label: 'ស្ដុក', align: 'r', render: (r) => num(r.stock), text: (r) => r.stock },
         { key: 'status', label: 'ស្ថានភាព', render: (r) => <Badge text={r.status} />, text: (r) => r.status },
@@ -66,6 +74,35 @@ export default function Products() {
             <Field label="ការធានា (ខែ)"><NumInput value={edit.warranty} onChange={(v) => u('warranty', v)} /></Field>
             <label className="col-span-2 flex items-center gap-2 pt-5 text-sm md:col-span-3"><input type="checkbox" checked={edit.track_imei} onChange={(e) => u('track_imei', e.target.checked)} className="h-4 w-4" />តាមដាន IMEI / Serial (ទូរស័ព្ទ ថេប្លេត — លក់បានតែ IMEI ដែលមានក្នុងស្ដុក)</label>
             <Field label="កំណត់ចំណាំ" className="col-span-2 md:col-span-3"><input className="inp" value={edit.note} onChange={(e) => u('note', e.target.value)} /></Field>
+          </div>
+          <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="font-head text-sm text-brand-dark">🎨 ជម្រើសពណ៌ / ទំហំ និងតម្លៃ</div>
+              <button type="button" className="btn btn-blue !py-0.5" onClick={() => u('variants', [...(edit.variants || []), { color: '', size: '', cost: edit.cost || 0, price: edit.price || 0, wholesale: edit.wholesale || 0 }])}>＋ បន្ថែមជម្រើស</button>
+            </div>
+            <div className="mb-2 text-sm text-slate-500">បង្កើតមុខទំនិញតែមួយ ហើយដាក់ពណ៌/ទំហំនីមួយៗជាមួយតម្លៃរបស់វា។ ពេលលក់ ឬបង់រំលោះ ជ្រើសពណ៌/ទំហំ តម្លៃនឹងចេញស្វ័យប្រវត្តិ។ (ស្ដុករាប់រួមតាមមុខទំនិញ)</div>
+            {(edit.variants || []).length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px]">
+                  <thead><tr><th className="th">ពណ៌</th><th className="th">ទំហំ / ម៉ូដែល</th><th className="th w-24 !text-right">ដើម</th><th className="th w-24 !text-right">លក់</th><th className="th w-24 !text-right">លក់ដុំ</th><th className="th w-10" /></tr></thead>
+                  <tbody>
+                    {edit.variants.map((v: any, i: number) => {
+                      const sv = (k: string, x: any) => u('variants', edit.variants.map((o: any, j: number) => (j === i ? { ...o, [k]: x } : o)));
+                      return (
+                        <tr key={i}>
+                          <td className="td"><input className="inp" value={v.color} placeholder="ឧ. ខ្មៅ" onChange={(e) => sv('color', e.target.value)} /></td>
+                          <td className="td"><input className="inp" value={v.size} placeholder="ឧ. 256GB" onChange={(e) => sv('size', e.target.value)} /></td>
+                          <td className="td"><NumInput value={v.cost} onChange={(x) => sv('cost', x)} /></td>
+                          <td className="td"><NumInput value={v.price} onChange={(x) => sv('price', x)} /></td>
+                          <td className="td"><NumInput value={v.wholesale} onChange={(x) => sv('wholesale', x)} /></td>
+                          <td className="td"><button type="button" className="text-rose-600" onClick={() => u('variants', edit.variants.filter((_: any, j: number) => j !== i))}>✕</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : <div className="text-center text-sm text-slate-400">មិនទាន់មានជម្រើស (ទំនិញមានតម្លៃតែមួយ)</div>}
           </div>
           <div className="mt-3"><ImageManager ref={im} type="product" id={edit.isNew ? null : edit.code} title="រូបថតទំនិញ" /></div>
         </Modal>
