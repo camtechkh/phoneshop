@@ -69,9 +69,9 @@ export const credit = {
     if (rate < 0 || (ik !== 'a' && rate > 100) || (ik === 'a' && rate >= price)) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
     const prod = (await productsWithStock('WHERE p.code=$1', [a.product_code]))[0];
     if (!prod) throw new Error('រកមិនឃើញទំនិញ');
-    const vr = a.color || a.size ? findVariant(prod.variants, a.color, a.size) : undefined;
+    const vr = a.color || a.size || a.region ? findVariant(prod.variants, a.color, a.size, a.region) : undefined;
     if ((a.color || a.size) && !vr) throw new Error('មិនមានជម្រើសពណ៌ / ទំហំនេះសម្រាប់ទំនិញនេះ');
-    if (!vr && (prod.variants || []).length) throw new Error('សូមជ្រើសពណ៌ / ទំហំ');
+    if (!vr && (prod.variants || []).length) throw new Error('សូមជ្រើសជម្រើស (ពណ៌ / ទំហំ / កូដប្រទេស)');
     const vlabel = vr ? variantLabel(vr) : '';
     const imei = String(a.imei || '').trim();
     if (prod.track_imei && !imei) throw new Error('ទំនិញនេះត្រូវមាន IMEI / Serial');

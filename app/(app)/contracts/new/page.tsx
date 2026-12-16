@@ -1,4 +1,6 @@
 'use client';
+import { VariantPicker } from '@/components/VariantPicker';
+import { narrowVariant } from '@/lib/util';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ImageManager, { ImageManagerHandle } from '@/components/ImageManager';
 import { useRouter } from 'next/navigation';
@@ -13,7 +15,7 @@ export default function NewContract() {
   const { data: staff } = useData<any[]>('staff.list', {});
   const { data: old } = useData<any[]>('contracts.customers', {});
   const [hist, setHist] = useState<any[]>([]);
-  const [v, setV] = useState<any>({ date: todayStr(), customer: '', phone: '', id_no: '', address: '', guarantor: '', g_phone: '', product_code: '', color: '', size: '', imei: '', price: '', down: '', rate_pct: '3', months: '6', freq: 'month', step_days: '10', interest_kind: 'm', first_date: addMonths(todayStr(), 1), staff: '', note: '' });
+  const [v, setV] = useState<any>({ date: todayStr(), customer: '', phone: '', id_no: '', address: '', guarantor: '', g_phone: '', product_code: '', color: '', size: '', region: '', imei: '', price: '', down: '', rate_pct: '3', months: '6', freq: 'month', step_days: '10', interest_kind: 'm', first_date: addMonths(todayStr(), 1), staff: '', note: '' });
   const [imeis, setImeis] = useState<string[]>([]);
   const [done, setDone] = useState<any>(null);
   const [help, setHelp] = useState(false);
@@ -41,23 +43,17 @@ export default function NewContract() {
   const prod = useMemo(() => (prods || []).find((p) => p.code === v.product_code), [prods, v.product_code]);
   useEffect(() => {
     if (prod) {
-      u('color', ''); u('size', '');
-      u('price', String(prod.price));
+      const ns = narrowVariant(prod.variants || [], { color: '', size: '', region: '' });
+      const m0 = (prod.variants || []).length && ns.color + ns.size + ns.region ? (prod.variants as any[]).find((x) => (x.color || '') === ns.color && (x.size || '') === ns.size && (x.region || '') === ns.region) : undefined;
+      setV((o: any) => ({ ...o, ...ns }));
+      u('price', String(m0 ? m0.price : prod.price));
       u('imei', '');
       if (prod.track_imei) api('devices.available', { code: prod.code }).then((r: any[]) => setImeis(r.map((x) => x.imei)));
       else setImeis([]);
     }
   }, [prod?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const vs: any[] = prod?.variants || [];
-  const colors = Array.from(new Set(vs.map((x) => x.color))).filter(Boolean) as string[];
-  const sizes = Array.from(new Set(vs.filter((x) => !v.color || x.color === v.color).map((x) => x.size))).filter(Boolean) as string[];
-  const chooseVariant = (k: 'color' | 'size', val: string) => {
-    let color = k === 'color' ? val : v.color, size = k === 'size' ? val : v.size;
-    if (k === 'color') { const sz = Array.from(new Set(vs.filter((x) => x.color === val).map((x) => x.size))); if (!sz.includes(size)) size = sz.length === 1 ? sz[0] : ''; }
-    if (colors.length === 0) color = '';
-    const m = vs.find((x) => (x.color || '') === color && (x.size || '') === size);
-    setV((o: any) => ({ ...o, color, size, ...(m ? { price: String(m.price) } : {}) }));
-  };
+  const chooseVariant = (sel: { color: string; size: string; region: string }, m?: any) => setV((o: any) => ({ ...o, ...sel, ...(m ? { price: String(m.price) } : {}) }));
   useEffect(() => { u('first_date', v.freq === 'month' ? addMonths(v.date, 1) : addDays(v.date, periodDays(v.freq, Number(v.step_days)))); }, [v.date, v.freq, v.step_days]); // eslint-disable-line react-hooks/exhaustive-deps
   const price = Number(v.price) || 0, down = Number(v.down) || 0, rate = Number(v.rate_pct) || 0, months = Math.max(1, Math.round(Number(v.months) || 1));
   const step = Number(v.step_days) || 1;
@@ -101,15 +97,11 @@ export default function NewContract() {
             </select>
           </Field>
           {vs.length ? (
-            <>
-              {colors.length ? (
-                <Field label="ពណ៌" req><select className="inp" value={v.color} onChange={(e) => chooseVariant('color', e.target.value)}><option value="">— ជ្រើសពណ៌ —</option>{colors.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>
-              ) : null}
-              {Array.from(new Set(vs.map((x) => x.size))).filter(Boolean).length ? (
-                <Field label="ទំហំ / ម៉ូដែល" req><select className="inp" value={v.size} onChange={(e) => chooseVariant('size', e.target.value)}><option value="">— ជ្រើសទំហំ —</option>{sizes.map((z) => <option key={z} value={z}>{z}</option>)}</select></Field>
-              ) : null}
-              <div className="col-span-2 text-sm text-slate-500">💡 តម្លៃលក់ចេញស្វ័យប្រវត្តិតាមពណ៌/ទំហំដែលជ្រើស</div>
-            </>
+            <div className="col-span-2">
+              <div className="mb-1 text-sm">ជម្រើសទំនិញ (ពណ៌ / ទំហំ / កូដប្រទេស) <span className="text-rose-500">*</span></div>
+              <VariantPicker variants={vs} value={{ color: v.color, size: v.size, region: v.region }} onChange={chooseVariant} />
+              <div className="mt-1 text-sm text-slate-500">💡 តម្លៃលក់ចេញស្វ័យប្រវត្តិតាមជម្រើសដែលជ្រើស</div>
+            </div>
           ) : null}
           <Field label="IMEI / Serial" req={!!prod?.track_imei} className="col-span-2">
             {prod?.track_imei ? (

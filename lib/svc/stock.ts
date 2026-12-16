@@ -6,7 +6,7 @@ SELECT p.*,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
   COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty,
-  COALESCE((SELECT json_agg(json_build_object('color',v.color,'size',v.size,'cost',v.cost::float,'price',v.price::float,'wholesale',v.wholesale::float) ORDER BY v.color, v.size) FROM product_variants v WHERE v.product_code=p.code),'[]'::json) AS variants,
+  COALESCE((SELECT json_agg(json_build_object('color',v.color,'size',v.size,'region',v.region,'cost',v.cost::float,'price',v.price::float,'wholesale',v.wholesale::float) ORDER BY v.color, v.size, v.region) FROM product_variants v WHERE v.product_code=p.code),'[]'::json) AS variants,
   /*THUMB*/ 0 AS photos
 FROM products p`;
 
@@ -53,15 +53,15 @@ export const stock = {
     // ជម្រើសពណ៌ / ទំហំ ដែលមានតម្លៃផ្សេងគ្នា (ជំនួសទាំងអស់)
     if (Array.isArray(a.variants)) {
       const seen = new Set<string>();
-      const vs = a.variants.map((v: any) => ({ color: String(v.color || '').trim(), size: String(v.size || '').trim(), cost: Number(v.cost) || 0, price: Number(v.price) || 0, wholesale: Number(v.wholesale) || 0 }))
-        .filter((v: any) => v.color || v.size);
+      const vs = a.variants.map((v: any) => ({ color: String(v.color || '').trim(), size: String(v.size || '').trim(), region: String(v.region || '').trim(), cost: Number(v.cost) || 0, price: Number(v.price) || 0, wholesale: Number(v.wholesale) || 0 }))
+        .filter((v: any) => v.color || v.size || v.region);
       for (const v of vs) {
-        const k = v.color.toLowerCase() + '|' + v.size.toLowerCase();
-        if (seen.has(k)) throw new Error(`ជម្រើស «${[v.color, v.size].filter(Boolean).join(' · ')}» ស្ទួន`);
+        const k = v.color.toLowerCase() + '|' + v.size.toLowerCase() + '|' + v.region.toLowerCase();
+        if (seen.has(k)) throw new Error(`ជម្រើស «${[v.color, v.size, v.region].filter(Boolean).join(' · ')}» ស្ទួន`);
         seen.add(k);
       }
       await q(`DELETE FROM product_variants WHERE product_code=$1`, [code]);
-      for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6)`, [code, v.color, v.size, v.cost, v.price, v.wholesale]);
+      for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,region,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6,$7)`, [code, v.color, v.size, v.region, v.cost, v.price, v.wholesale]);
     }
     return true;
   },

@@ -173,11 +173,18 @@ export function rateText(rate: number, ik: string) {
 }
 
 // ជម្រើសពណ៌ / ទំហំ របស់ទំនិញ
-export type Variant = { color: string; size: string; cost: number; price: number; wholesale: number };
-export const variantLabel = (v?: { color?: string; size?: string } | null) => (v ? [v.color, v.size].filter(Boolean).join(' · ') : '');
-export function findVariant(vs: Variant[] | undefined, color?: string, size?: string) {
-  return (vs || []).find((v) => (v.color || '') === (color || '') && (v.size || '') === (size || ''));
+export type Variant = { color: string; size: string; region: string; cost: number; price: number; wholesale: number };
+type VKey = { color?: string; size?: string; region?: string };
+export const variantLabel = (v?: VKey | null) => (v ? [v.color, v.size, v.region].filter(Boolean).join(' · ') : '');
+export function findVariant(vs: Variant[] | undefined, color?: string, size?: string, region?: string) {
+  return (vs || []).find((v) => (v.color || '') === (color || '') && (v.size || '') === (size || '') && (v.region || '') === (region || ''));
 }
+// កូដតំបន់ iPhone (ទូទៅ) — ប្រទេសលក់ដើម
+export const REGIONS: [string, string][] = [
+  ['LL/A', 'សហរដ្ឋអាមេរិក'], ['ZA/A', 'សិង្ហបុរី'], ['ZP/A', 'ហុងកុង / ម៉ាកាវ'], ['CH/A', 'ចិន'], ['J/A', 'ជប៉ុន'], ['KH/A', 'កូរ៉េខាងត្បូង'],
+  ['TA/A', 'តៃវ៉ាន់'], ['ZD/A', 'អាល្លឺម៉ង់ / ស្វីស'], ['X/A', 'អូស្ត្រាលី'], ['B/A', 'អង់គ្លេស'], ['TH/A', 'ថៃ'], ['VN/A', 'វៀតណាម'], ['MY/A', 'ម៉ាឡេស៊ី'],
+];
+export const regionLabel = (code: string) => { const r = REGIONS.find(([c]) => c === code); return r ? `${r[0]} (${r[1]})` : code; };
 
 // ប្រទេសកំណើតទំនិញ [ឈ្មោះ, កូដ ISO]
 export const COUNTRIES: [string, string][] = [
@@ -188,3 +195,26 @@ export const COUNTRIES: [string, string][] = [
 ];
 export const countryCode = (name: string) => COUNTRIES.find(([n]) => n === name.trim())?.[1] || '';
 export const originText = (p: { origin?: string; origin_code?: string }) => [p.origin, p.origin_code ? `(${p.origin_code})` : ''].filter(Boolean).join(' ');
+
+// ជម្រើសតាមជាន់: ពណ៌ → ទំហំ → កូដប្រទេស (បង្ហាញតែជាន់ណាដែលមានទិន្នន័យ)
+export type VSel = { color: string; size: string; region: string };
+export const VDIMS: { k: keyof VSel; l: string }[] = [{ k: 'color', l: 'ពណ៌' }, { k: 'size', l: 'ទំហំ' }, { k: 'region', l: 'កូដប្រទេស' }];
+export const variantDims = (vs: Variant[] | undefined) => VDIMS.filter((d) => (vs || []).some((v) => v[d.k]));
+export function variantOptions(vs: Variant[], sel: VSel, dim: keyof VSel) {
+  const others = VDIMS.filter((d) => d.k !== dim && sel[d.k]);
+  return Array.from(new Set(vs.filter((v) => others.every((d) => v[d.k] === sel[d.k])).map((v) => v[dim]).filter(Boolean)));
+}
+// កែ sel បន្ទាប់ពីជ្រើសមួយ: លុបជាន់ដែលលែងត្រូវ · ជ្រើសស្វ័យប្រវត្តិបើសល់ម្ដង
+export function narrowVariant(vs: Variant[], sel: VSel, changed?: keyof VSel): VSel {
+  let s = { ...sel };
+  for (let pass = 0; pass < 3; pass++) {
+    for (const d of variantDims(vs)) {
+      if (d.k === changed) continue;
+      const opts = variantOptions(vs, s, d.k);
+      if (s[d.k] && !opts.includes(s[d.k])) s[d.k] = '';
+      if (!s[d.k] && opts.length === 1) s[d.k] = opts[0];
+    }
+  }
+  return s;
+}
+export const matchVariant = (vs: Variant[], s: VSel) => findVariant(vs, s.color, s.size, s.region);

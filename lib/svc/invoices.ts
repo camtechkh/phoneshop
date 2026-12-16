@@ -116,8 +116,8 @@ export async function createInvoice(type: 'sale' | 'buy', a: any) {
         }
       }
       // ជម្រើសពណ៌ / ទំហំ
-      const vr = l.color || l.size ? findVariant(p.variants, l.color, l.size) : undefined;
-      if ((l.color || l.size) && !vr) throw new Error(`មិនមានជម្រើស «${variantLabel(l)}» សម្រាប់ «${p.name}»`);
+      const vr = l.color || l.size || l.region ? findVariant(p.variants, l.color, l.size, l.region) : undefined;
+      if ((l.color || l.size || l.region) && !vr) throw new Error(`មិនមានជម្រើស «${variantLabel(l)}» សម្រាប់ «${p.name}»`);
       const vlabel = vr ? variantLabel(vr) : '';
       const cost = type === 'sale' ? (vr && vr.cost > 0 ? vr.cost : p.cost) : price;
       await c.query(
@@ -127,7 +127,7 @@ export async function createInvoice(type: 'sale' | 'buy', a: any) {
       total += lineAmount({ qty, price, discount: disc, free });
       lineRows.push(p.code);
       if (type === 'buy' && price > 0 && !free) {
-        if (vr) await c.query(`UPDATE product_variants SET cost=$3 WHERE product_code=$1 AND color=$2 AND size=$4`, [p.code, vr.color, price, vr.size]);
+        if (vr) await c.query(`UPDATE product_variants SET cost=$3 WHERE product_code=$1 AND color=$2 AND size=$4 AND region=$5`, [p.code, vr.color, price, vr.size, vr.region]);
         else await c.query(`UPDATE products SET cost=$2 WHERE code=$1`, [p.code, price]);
       }
     }

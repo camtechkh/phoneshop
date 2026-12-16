@@ -74,12 +74,12 @@ const P: any[] = [
   ['G003', 'អេក្រង់ Samsung A54 (គ្រឿងបន្លាស់)', 'Samsung', 'គ្រឿងបន្លាស់', '', 60, 95, 80, 2, '', 0, false],
 ];
 // ជម្រើសពណ៌ / ទំហំ គម្រូ [ពណ៌, ទំហំ, ដើម, លក់, លក់ដុំ]
-const VAR: Record<string, [string, string, number, number, number][]> = {
-  P001: [['ខ្មៅ', '128GB', 640, 729, 690], ['ខ្មៅ', '256GB', 700, 799, 750], ['ស', '256GB', 700, 799, 750], ['ខៀវ', '512GB', 840, 949, 900]],
-  P002: [['ខៀវ', '128GB', 520, 599, 565], ['ស្វាយ', '128GB', 520, 599, 565], ['ខៀវ', '256GB', 590, 679, 640]],
-  P005: [['ខៀវ', '8/256GB', 150, 189, 170], ['ខ្មៅ', '8/256GB', 150, 189, 170], ['បៃតង', '12/512GB', 190, 239, 215]],
+const VAR: Record<string, [string, string, string, number, number, number][]> = {
+  P001: [['ខ្មៅ', '128GB', 'LL/A', 640, 729, 690], ['ខ្មៅ', '128GB', 'ZP/A', 650, 739, 700], ['ខ្មៅ', '256GB', 'LL/A', 700, 799, 750], ['ខ្មៅ', '256GB', 'ZP/A', 710, 809, 760], ['ស', '256GB', 'LL/A', 700, 799, 750], ['ស', '256GB', 'CH/A', 720, 819, 770], ['ខៀវ', '512GB', 'LL/A', 840, 949, 900], ['ខៀវ', '512GB', 'ZP/A', 855, 965, 915]],
+  P002: [['ខៀវ', '128GB', 'LL/A', 520, 599, 565], ['ខៀវ', '128GB', 'ZP/A', 530, 609, 575], ['ស្វាយ', '128GB', 'LL/A', 520, 599, 565], ['ខៀវ', '256GB', 'LL/A', 590, 679, 640], ['ខៀវ', '256GB', 'CH/A', 600, 689, 650]],
+  P005: [['ខៀវ', '8/256GB', '', 150, 189, 170], ['ខ្មៅ', '8/256GB', '', 150, 189, 170], ['បៃតង', '12/512GB', '', 190, 239, 215]],
 };
-const pickVar = (code: string, n: number) => { const l = VAR[code]; if (!l) return null; const v = l[n % l.length]; return { color: v[0], size: v[1], cost: v[2], price: v[3] }; };
+const pickVar = (code: string, n: number) => { const l = VAR[code]; if (!l) return null; const v = l[n % l.length]; return { color: v[0], size: v[1], region: v[2], cost: v[3], price: v[4] }; };
 const priceOf = (code: string) => P.find((x) => x[0] === code)![6] as number;
 const costOf = (code: string) => P.find((x) => x[0] === code)![5] as number;
 const isTrk = (code: string) => P.find((x) => x[0] === code)![11] as boolean;
@@ -109,7 +109,7 @@ async function loadSample(step: number) {
     const ORG: Record<string, [string, string]> = { P001: ['ចិន', 'CN'], P002: ['ចិន', 'CN'], P003: ['វៀតណាម', 'VN'], P004: ['វៀតណាម', 'VN'], P005: ['ចិន', 'CN'], P006: ['ចិន', 'CN'], P007: ['ឥណ្ឌា', 'IN'], P008: ['ចិន', 'CN'], P009: ['ចិន', 'CN'], P010: ['ចិន', 'CN'],
       A001: ['ចិន', 'CN'], A002: ['ចិន', 'CN'], A003: ['វៀតណាម', 'VN'], A004: ['ចិន', 'CN'], A005: ['ចិន', 'CN'], A006: ['ចិន', 'CN'], A007: ['ចិន', 'CN'], G001: ['ចិន', 'CN'], G002: ['ចិន', 'CN'], G003: ['កូរ៉េខាងត្បូង', 'KR'] };
     for (const [code, o] of Object.entries(ORG)) await q(`UPDATE products SET origin=$2, origin_code=$3 WHERE code=$1`, [code, o[0], o[1]]);
-    for (const [code, vs] of Object.entries(VAR)) for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6)`, [code, ...v]);
+    for (const [code, vs] of Object.entries(VAR)) for (const v of vs) await q(`INSERT INTO product_variants(product_code,color,size,region,cost,price,wholesale) VALUES($1,$2,$3,$4,$5,$6,$7)`, [code, ...v]);
     for (const x of SUP) await q(`INSERT INTO suppliers(name,phone,address) VALUES($1,$2,$3)`, x);
     for (const x of [['S001', 'សុខា', 'អ្នកគ្រប់គ្រង', '012 111 222', 450], ['S002', 'វិបុល', 'អ្នកលក់', '012 222 333', 250], ['S003', 'រតនា', 'ជាងជួសជុល', '012 333 444', 300], ['S004', 'ស្រីនាង', 'គណនេយ្យ', '012 444 555', 280]])
       await q(`INSERT INTO staff(code,name,role,phone,start_date,salary) VALUES($1,$2,$3,$4,$5,$6)`, [...x.slice(0, 4), d0(400), x[4]]);
@@ -137,7 +137,7 @@ async function loadSample(step: number) {
       const lines: any[] = [];
       for (const [code, qty] of items) {
         const pv = pickVar(code, ni);
-        lines.push({ code, qty, price: pv ? pv.price : priceOf(code), color: pv?.color, size: pv?.size, imeis: isTrk(code) ? await take(code, qty) : [] });
+        lines.push({ code, qty, price: pv ? pv.price : priceOf(code), color: pv?.color, size: pv?.size, region: pv?.region, imeis: isTrk(code) ? await take(code, qty) : [] });
       }
       await createInvoice('sale', { date: d0(d), party: NAMES[ni], phone: PH(ni), address: 'ភ្នំពេញ', staff: ni % 2 ? 'វិបុល' : 'សុខា', method, lines, pay_mode: mode, paid });
     };
@@ -197,7 +197,7 @@ async function loadSample(step: number) {
       const cprice = pv ? pv.price : priceOf(code);
       const r: any = await credit['contracts.create']({
         date: d0(sd), customer: NAMES[ni], phone: PH(ni), id_no: `0${10 + (ni % 20)} ${100 + ni * 7} ${200 + ni * 11}`, address: 'ភូមិត្រពាំងថ្លឹង សង្កាត់ច្បារអំពៅ ភ្នំពេញ',
-        guarantor: NAMES[(ni + 5) % 40], g_phone: PH(ni + 3), product_code: code, imei: im, price: cprice, color: pv?.color, size: pv?.size, down, rate_pct: rate, months, freq, step_days: stp,
+        guarantor: NAMES[(ni + 5) % 40], g_phone: PH(ni + 3), product_code: code, imei: im, price: cprice, color: pv?.color, size: pv?.size, region: pv?.region, down, rate_pct: rate, months, freq, step_days: stp,
         interest_kind: ik, first_date: addDays(today, -firstD), staff: ni % 2 ? 'វិបុល' : 'សុខា',
       });
       if (payN >= months) await credit['contracts.payoff']({ code: r.code, date: d0(Math.max(0, firstD - 5)) });

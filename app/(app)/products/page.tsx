@@ -1,12 +1,12 @@
 'use client';
-import { bulkDelete } from '@/lib/client';
+import { bulkDelete, toast } from '@/lib/client';
 import { useRef, useState } from 'react';
 import ImageManager, { ImageManagerHandle } from '@/components/ImageManager';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { useSettings } from '@/components/Shell';
-import { COUNTRIES, countryCode, money, num, originText } from '@/lib/util';
+import { COUNTRIES, REGIONS, countryCode, money, num, originText } from '@/lib/util';
 
 const empty = { code: '', name: '', brand: '', category: '', model: '', unit: 'គ្រឿង', cost: '', price: '', wholesale: '', min_stock: '', color: '', warranty: '', track_imei: false, note: '', origin: '', origin_code: '', variants: [] as any[] };
 
@@ -23,6 +23,18 @@ export default function Products() {
   const [f, set] = useFilter({});
   const [cat, setCat] = useState('');
   const [ctry, setCtry] = useState('');
+  const [gen, setGen] = useState({ colors: '', sizes: '', regions: '' });
+  const splitL = (t: string) => t.split(/[,،;\n]+/).map((x) => x.trim()).filter(Boolean);
+  const genVariants = () => {
+    const cs = splitL(gen.colors), zs = splitL(gen.sizes), rs = splitL(gen.regions);
+    const C = cs.length ? cs : [''], Z = zs.length ? zs : [''], R = rs.length ? rs : [''];
+    if (!cs.length && !zs.length && !rs.length) return toast('សូមវាយ ពណ៌ ទំហំ ឬកូដប្រទេស យ៉ាងតិចមួយ', 'err');
+    const have = new Set((edit.variants || []).map((v: any) => `${v.color}|${v.size}|${v.region}`.toLowerCase()));
+    const add: any[] = [];
+    for (const c of C) for (const z of Z) for (const r of R) { const k = `${c}|${z}|${r}`.toLowerCase(); if (!have.has(k)) { have.add(k); add.push({ color: c, size: z, region: r, cost: edit.cost || 0, price: edit.price || 0, wholesale: edit.wholesale || 0 }); } }
+    u('variants', [...(edit.variants || []), ...add]);
+    toast(`បានបន្ថែម ${add.length} ជម្រើស — សូមកែតម្លៃនីមួយៗក្នុងតារាង`);
+  };
   const [edit, setEdit] = useState<any>(null);
   const [del, setDel] = useState<any>(null);
   const rows = (data || []).filter((p) => (!cat || p.category === cat) && (!ctry || p.origin === ctry) && (!f.q || `${p.code} ${p.name} ${p.brand} ${p.model} ${p.color} ${p.origin} ${p.origin_code}`.toLowerCase().includes(f.q.toLowerCase())));
@@ -47,7 +59,7 @@ export default function Products() {
         { key: 'code', label: 'កូដ' }, { key: 'name', label: 'ឈ្មោះមុខទំនិញ' }, { key: 'brand', label: 'ម៉ាក' }, { key: 'category', label: 'ប្រភេទ' }, { key: 'model', label: 'ម៉ូដែល' }, { key: 'origin', label: 'ប្រទេស', render: (r) => originText(r), text: (r) => originText(r) },
         { key: 'unit', label: 'ខ្នាត' }, { key: 'cost', label: 'តម្លៃដើម', align: 'r', render: (r) => money(r.cost), text: (r) => r.cost },
         { key: 'price', label: 'តម្លៃលក់', align: 'r', render: (r) => priceText(r), text: (r) => priceText(r) },
-        { key: 'variants', label: 'ពណ៌/ទំហំ', align: 'c', render: (r) => ((r.variants || []).length ? `${r.variants.length} ជម្រើស` : ''), text: (r) => ((r.variants || []).length ? `${r.variants.length}` : '') },
+        { key: 'variants', label: 'ជម្រើស', align: 'c', render: (r) => ((r.variants || []).length ? `${r.variants.length} ជម្រើស` : ''), text: (r) => ((r.variants || []).length ? `${r.variants.length}` : '') },
         { key: 'wholesale', label: 'លក់ដុំ', align: 'r', render: (r) => money(r.wholesale), text: (r) => r.wholesale },
         { key: 'stock', label: 'ស្ដុក', align: 'r', render: (r) => num(r.stock), text: (r) => r.stock },
         { key: 'status', label: 'ស្ថានភាព', render: (r) => <Badge text={r.status} />, text: (r) => r.status },
@@ -84,14 +96,31 @@ export default function Products() {
           </div>
           <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-head text-sm text-brand-dark">🎨 ជម្រើសពណ៌ / ទំហំ និងតម្លៃ</div>
-              <button type="button" className="btn btn-blue !py-0.5" onClick={() => u('variants', [...(edit.variants || []), { color: '', size: '', cost: edit.cost || 0, price: edit.price || 0, wholesale: edit.wholesale || 0 }])}>＋ បន្ថែមជម្រើស</button>
+              <div className="font-head text-sm text-brand-dark">🎨 ជម្រើសពណ៌ / ទំហំ / កូដប្រទេស និងតម្លៃ</div>
+              <button type="button" className="btn btn-blue !py-0.5" onClick={() => u('variants', [...(edit.variants || []), { color: '', size: '', region: '', cost: edit.cost || 0, price: edit.price || 0, wholesale: edit.wholesale || 0 }])}>＋ បន្ថែមជម្រើស</button>
             </div>
-            <div className="mb-2 text-sm text-slate-500">បង្កើតមុខទំនិញតែមួយ ហើយដាក់ពណ៌/ទំហំនីមួយៗជាមួយតម្លៃរបស់វា។ ពេលលក់ ឬបង់រំលោះ ជ្រើសពណ៌/ទំហំ តម្លៃនឹងចេញស្វ័យប្រវត្តិ។ (ស្ដុករាប់រួមតាមមុខទំនិញ)</div>
+            <div className="mb-2 text-sm text-slate-500">បង្កើតមុខទំនិញតែមួយ ហើយដាក់ពណ៌/ទំហំ/កូដប្រទេស នីមួយៗជាមួយតម្លៃរបស់វា។ ពេលលក់ ឬបង់រំលោះ ជ្រើសជម្រើស តម្លៃនឹងចេញស្វ័យប្រវត្តិ។ (ស្ដុករាប់រួមតាមមុខទំនិញ)</div>
+            <datalist id="regions">{REGIONS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</datalist>
+            <div className="mb-3 rounded-lg border border-dashed border-sky-300 bg-white p-2">
+              <div className="mb-1 text-sm font-medium">⚡ បង្កើតជម្រើសច្រើនម្ដង (វាយចែកដោយ , រួចចុចបង្កើត — ប្រព័ន្ធផ្សំគ្រប់បែប)</div>
+              <div className="grid gap-2 md:grid-cols-3">
+                <input className="inp" value={gen.colors} placeholder="ពណ៌: ខ្មៅ, ស, ខៀវ" onChange={(e) => setGen({ ...gen, colors: e.target.value })} />
+                <input className="inp" value={gen.sizes} placeholder="ទំហំ: 128GB, 256GB, 512GB" onChange={(e) => setGen({ ...gen, sizes: e.target.value })} />
+                <input className="inp" value={gen.regions} placeholder="កូដប្រទេស: LL/A, ZP/A, CH/A" onChange={(e) => setGen({ ...gen, regions: e.target.value })} />
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <span className="text-sm text-slate-500">កូដប្រទេសរហ័ស:</span>
+                {REGIONS.map(([c, n]) => {
+                  const on = splitL(gen.regions).includes(c);
+                  return <button type="button" key={c} title={n} className={`rounded-full border px-2 py-0.5 text-sm ${on ? 'border-sky-600 bg-sky-600 text-white' : 'bg-white hover:bg-sky-50'}`} onClick={() => setGen({ ...gen, regions: (on ? splitL(gen.regions).filter((x) => x !== c) : [...splitL(gen.regions), c]).join(', ') })}>{c}</button>;
+                })}
+                <button type="button" className="btn btn-green !py-0.5 ml-auto" onClick={genVariants}>＋ បង្កើតជម្រើស</button>
+              </div>
+            </div>
             {(edit.variants || []).length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px]">
-                  <thead><tr><th className="th">ពណ៌</th><th className="th">ទំហំ / ម៉ូដែល</th><th className="th w-24 !text-right">ដើម</th><th className="th w-24 !text-right">លក់</th><th className="th w-24 !text-right">លក់ដុំ</th><th className="th w-10" /></tr></thead>
+                <table className="w-full min-w-[680px]">
+                  <thead><tr><th className="th">ពណ៌</th><th className="th">ទំហំ / ម៉ូដែល</th><th className="th">កូដប្រទេស</th><th className="th w-24 !text-right">ដើម</th><th className="th w-24 !text-right">លក់</th><th className="th w-24 !text-right">លក់ដុំ</th><th className="th w-10" /></tr></thead>
                   <tbody>
                     {edit.variants.map((v: any, i: number) => {
                       const sv = (k: string, x: any) => u('variants', edit.variants.map((o: any, j: number) => (j === i ? { ...o, [k]: x } : o)));
@@ -99,6 +128,7 @@ export default function Products() {
                         <tr key={i}>
                           <td className="td"><input className="inp" value={v.color} placeholder="ឧ. ខ្មៅ" onChange={(e) => sv('color', e.target.value)} /></td>
                           <td className="td"><input className="inp" value={v.size} placeholder="ឧ. 256GB" onChange={(e) => sv('size', e.target.value)} /></td>
+                          <td className="td"><input className="inp" list="regions" value={v.region || ''} placeholder="ឧ. LL/A" onChange={(e) => sv('region', e.target.value)} /></td>
                           <td className="td"><NumInput value={v.cost} onChange={(x) => sv('cost', x)} /></td>
                           <td className="td"><NumInput value={v.price} onChange={(x) => sv('price', x)} /></td>
                           <td className="td"><NumInput value={v.wholesale} onChange={(x) => sv('wholesale', x)} /></td>

@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS product_variants(
   wholesale numeric NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS product_variants_code ON product_variants(product_code);
+ALTER TABLE product_variants ADD COLUMN IF NOT EXISTS region text NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_code text NOT NULL DEFAULT '';
 ALTER TABLE invoice_lines ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
