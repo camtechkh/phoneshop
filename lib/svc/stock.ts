@@ -22,11 +22,25 @@ const THUMB_SQL = `COALESCE((SELECT thumb FROM images m WHERE m.owner_type='prod
 export async function productsWithStock(where = '', params: any[] = [], withThumb = false) {
   const sql = withThumb ? STOCK_SQL.replace('/*THUMB*/ 0 AS photos', THUMB_SQL) : STOCK_SQL;
   const rows = await q(`${sql} ${where} ORDER BY p.code`, params);
+  // តម្លៃស្ដុក (ដើម) តាម FIFO: ទំនិញដែលចេញ (លក់/ដកចេញ) ត្រូវកាត់ពីឡូត៍ទិញចូលចាស់មុន
+  // ឡូត៍ដែលនៅសល់ ត្រូវគិតតម្លៃទិញចូលពិតប្រាកដតាមកាលបរិច្ឆេទនីមួយៗ → ស្មើសរុបប្រវត្តិទិញចូល (បើមិនទាន់មានការចេញ)
+  const codes = rows.map((r) => r.code);
+  const lots = codes.length ? await q(
+    `SELECT l.code, l.qty::float AS qty, (CASE WHEN l.free THEN 0 ELSE l.price*(1-l.discount/100) END)::float AS uc
+     FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE i.type='buy' AND l.code = ANY($1) ORDER BY l.code, i.date, i.inv_no, l.id`, [codes]) : [];
+  const byCode = new Map<string, { qty: number; uc: number }[]>();
+  for (const l of lots) { if (!byCode.has(l.code)) byCode.set(l.code, []); byCode.get(l.code)!.push({ qty: l.qty, uc: l.uc }); }
   return rows.map((r) => {
     const stock = r2(r.in_qty - r.sold_qty - r.out_qty);
-    // តម្លៃស្ដុក (ដើម) = ចំនួនស្ដុក × តម្លៃដើមមធ្យមពីការទិញចូលពិតប្រាកដ (ត្រូវនឹងប្រវត្តិទិញចូល)
-    const avg = Number(r.in_qty) > 0 && Number(r.in_amt) > 0 ? Number(r.in_amt) / Number(r.in_qty) : Number(r.cost);
-    return { ...r, stock, avg_cost: r2(avg), status: stockStatus(stock, r.min_stock), value_cost: r2(stock * avg), value_sale: r2(stock * r.price) };
+    let gone = Math.max(0, Number(r.sold_qty) + Number(r.out_qty)), value = 0, left = 0;
+    for (const lot of byCode.get(r.code) || []) {
+      let take = Math.min(lot.qty, gone); gone -= take;
+      const rem = lot.qty - take; value += rem * lot.uc; left += rem;
+    }
+    if (stock > left + 0.0001) value += (stock - left) * Number(r.cost); // ស្ដុកដែលគ្មានវិក្កយបត្រទិញ (ឧ. ស្ដុកដើមគ្មានកំណត់ត្រា)
+    if (stock <= 0) value = 0;
+    const avg = stock > 0 ? value / stock : Number(r.cost);
+    return { ...r, stock, avg_cost: r2(avg), status: stockStatus(stock, r.min_stock), value_cost: r2(value), value_sale: r2(stock * r.price) };
   });
 }
 
