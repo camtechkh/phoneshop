@@ -22,18 +22,36 @@ export default function PrintSchedule({ params }: { params: { code: string } }) 
         <div>ទំនិញ៖ {c.product_name}</div><div>IMEI៖ {c.imei}</div>
         <div>តម្លៃ៖ {money(c.price)} · កក់ {money(c.down)}</div><div>ការប្រាក់៖ {c.rate_text} · បង់{c.freq_label} {c.months} ដង · សរុប {money(c.total)}</div>
       </div>
-      <table className="w-full border-collapse text-[13px]">
-        <thead><tr>{['លើកទី', 'ថ្ងៃកំណត់', 'ត្រូវបង់', 'បានបង់', 'ថ្ងៃបង់', 'នៅខ្វះ', 'ស្ថានភាព', 'ហត្ថលេខា'].map((h) => <th key={h} className="border border-slate-500 bg-slate-200 px-1.5 py-1" style={HC}>{h}</th>)}</tr></thead>
-        <tbody>
-          {c.schedule.map((r: any) => (
-            <tr key={r.id}><td className="border border-slate-400 px-1.5 py-1.5 text-center">{r.no}</td><td className="border border-slate-400 px-1.5">{fd(r.due)}</td>
-              <td className="border border-slate-400 px-1.5 text-right">{money(r.amount)}</td><td className="border border-slate-400 px-1.5 text-right">{r.paid ? money(r.paid) : ''}</td>
-              <td className="border border-slate-400 px-1.5">{fd(r.paid_date)}</td><td className="border border-slate-400 px-1.5 text-right">{r.left > 0.005 ? money(r.left) : ''}</td>
-              <td className="border border-slate-400 px-1.5 text-center">{r.status}</td><td className="border border-slate-400 px-1.5 w-24" /></tr>
-          ))}
-          <tr className="font-bold"><td colSpan={2} className="border border-slate-400 px-1.5 py-1 text-right">សរុប</td><td className="border border-slate-400 px-1.5 text-right">{money(c.total)}</td><td className="border border-slate-400 px-1.5 text-right">{money(c.paid)}</td><td className="border border-slate-400" /><td className="border border-slate-400 px-1.5 text-right">{money(c.remain)}</td><td colSpan={2} className="border border-slate-400" /></tr>
-        </tbody>
-      </table>
+      {(() => {
+        // ចំណាំ: ព្រីនឲ្យភ្ញៀវ → គ្មានជួរស្ថានភាព · បើមិនទាន់មានការបង់ → គ្មានជួរ បានបង់ / ថ្ងៃបង់
+        const anyPaid = c.schedule.some((r: any) => Number(r.paid) > 0.005);
+        const cell = 'border border-slate-400 px-1.5 py-1 text-center align-middle';
+        const heads = ['លើកទី', 'ថ្ងៃកំណត់', 'ត្រូវបង់', ...(anyPaid ? ['បានបង់', 'ថ្ងៃបង់'] : []), 'នៅខ្វះ', 'ហត្ថលេខា'];
+        return (
+          <table className="w-full border-collapse text-[13px]" style={{ tableLayout: 'fixed' }}>
+            <thead><tr>{heads.map((h) => <th key={h} className="border border-slate-500 bg-slate-200 px-1.5 py-1.5 text-center align-middle" style={HC}>{h}</th>)}</tr></thead>
+            <tbody>
+              {c.schedule.map((r: any) => (
+                <tr key={r.id} style={{ height: '8mm' }}>
+                  <td className={cell}>{r.no}</td>
+                  <td className={cell}>{fd(r.due)}</td>
+                  <td className={cell}>{money(r.amount)}</td>
+                  {anyPaid ? <><td className={cell}>{r.paid ? money(r.paid) : ''}</td><td className={cell}>{r.paid_date ? fd(r.paid_date) : ''}</td></> : null}
+                  <td className={cell}>{anyPaid ? (r.left > 0.005 ? money(r.left) : '') : money(r.amount)}</td>
+                  <td className={cell} />
+                </tr>
+              ))}
+              <tr className="font-bold" style={{ height: '8mm' }}>
+                <td colSpan={2} className={cell}>សរុប</td>
+                <td className={cell}>{money(c.schedule.reduce((t: number, r: any) => t + Number(r.amount), 0))}</td>
+                {anyPaid ? <><td className={cell}>{money(c.paid)}</td><td className={cell} /></> : null}
+                <td className={cell}>{money(anyPaid ? c.remain : c.total)}</td>
+                <td className={cell} />
+              </tr>
+            </tbody>
+          </table>
+        );
+      })()}
     </PageBox>
   );
 }

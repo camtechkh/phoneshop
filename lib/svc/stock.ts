@@ -4,6 +4,7 @@ import { r2, todayStr } from '../util';
 const STOCK_SQL = `
 SELECT p.*,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_qty,
+  COALESCE((SELECT SUM(CASE WHEN l.free THEN 0 ELSE l.qty*l.price*(1-l.discount/100) END) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='buy'),0) AS in_amt,
   COALESCE((SELECT SUM(l.qty) FROM invoice_lines l JOIN invoices i ON i.inv_no=l.inv_no WHERE l.code=p.code AND i.type='sale'),0) AS sold_qty,
   COALESCE((SELECT SUM(s.qty) FROM stock_out s WHERE s.code=p.code),0) AS out_qty,
   COALESCE((SELECT json_agg(json_build_object('color',v.color,'size',v.size,'region',v.region,'cost',v.cost::float,'price',v.price::float,'wholesale',v.wholesale::float) ORDER BY v.color, v.size, v.region) FROM product_variants v WHERE v.product_code=p.code),'[]'::json) AS variants,
@@ -23,7 +24,9 @@ export async function productsWithStock(where = '', params: any[] = [], withThum
   const rows = await q(`${sql} ${where} ORDER BY p.code`, params);
   return rows.map((r) => {
     const stock = r2(r.in_qty - r.sold_qty - r.out_qty);
-    return { ...r, stock, status: stockStatus(stock, r.min_stock), value_cost: r2(stock * r.cost), value_sale: r2(stock * r.price) };
+    // តម្លៃស្ដុក (ដើម) = ចំនួនស្ដុក × តម្លៃដើមមធ្យមពីការទិញចូលពិតប្រាកដ (ត្រូវនឹងប្រវត្តិទិញចូល)
+    const avg = Number(r.in_qty) > 0 && Number(r.in_amt) > 0 ? Number(r.in_amt) / Number(r.in_qty) : Number(r.cost);
+    return { ...r, stock, avg_cost: r2(avg), status: stockStatus(stock, r.min_stock), value_cost: r2(stock * avg), value_sale: r2(stock * r.price) };
   });
 }
 
