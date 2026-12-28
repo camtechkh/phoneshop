@@ -54,7 +54,7 @@ export function actionModules(action: string, arg?: any): string[] | null {
 }
 // សកម្មភាពកែតម្លៃលុយ / ទិន្នន័យសំខាន់ — មានតែ Admin (អ្នកគ្រប់គ្រងប្រព័ន្ធ) ប៉ុណ្ណោះ
 export const ADMIN_ONLY = new Set([
-  'contracts.update', 'contracts.reschedule', 'contracts.payments.update', 'contracts.payments.delete',
+  'contracts.update', 'contracts.edit', 'contracts.reschedule', 'contracts.payments.update', 'contracts.payments.delete',
   'payments.update', 'payments.delete', 'data.reset', 'data.import', 'data.sample',
 ]);
 // ការកែ (មិនមែនបង្កើតថ្មី): *.update ឬ *.save ដែលមាន id / code ហើយមិនមែន isNew
