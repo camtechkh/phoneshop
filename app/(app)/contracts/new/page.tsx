@@ -16,7 +16,8 @@ export default function NewContract() {
   const { data: old } = useData<any[]>('contracts.customers', {});
   const [hist, setHist] = useState<any[]>([]);
   const [v, setV] = useState<any>({ date: todayStr(), customer: '', phone: '', id_no: '', address: '', guarantor: '', g_phone: '', product_code: '', color: '', size: '', region: '', imei: '', price: '', down: '', rate_pct: '3', months: '6', freq: 'month', step_days: '10', interest_kind: 'm', first_date: addMonths(todayStr(), 1), staff: '', note: '' });
-  const [imeis, setImeis] = useState<string[]>([]);
+  const blankItem = () => ({ product_code: '', color: '', size: '', region: '', imei: '', price: '', imeis: [] as string[] });
+  const [items, setItems] = useState<any[]>([blankItem()]);
   const [done, setDone] = useState<any>(null);
   const [help, setHelp] = useState(false);
   const [copyImg, setCopyImg] = useState(true);
@@ -40,28 +41,23 @@ export default function NewContract() {
     return () => clearTimeout(t);
   }, [v.customer]);
   const u = (k: string, x: any) => setV((o: any) => ({ ...o, [k]: x }));
-  const prod = useMemo(() => (prods || []).find((p) => p.code === v.product_code), [prods, v.product_code]);
-  useEffect(() => {
-    if (prod) {
-      const ns = narrowVariant(prod.variants || [], { color: '', size: '', region: '' });
-      const m0 = (prod.variants || []).length && ns.color + ns.size + ns.region ? (prod.variants as any[]).find((x) => (x.color || '') === ns.color && (x.size || '') === ns.size && (x.region || '') === ns.region) : undefined;
-      setV((o: any) => ({ ...o, ...ns }));
-      u('price', String(m0 ? m0.price : prod.price));
-      u('imei', '');
-      if (prod.track_imei) api('devices.available', { code: prod.code }).then((r: any[]) => setImeis(r.map((x) => x.imei)));
-      else setImeis([]);
-    }
-  }, [prod?.code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vs: any[] = prod?.variants || [];
-  const chooseVariant = (sel: { color: string; size: string; region: string }, m?: any) => setV((o: any) => ({ ...o, ...sel, ...(m ? { price: String(m.price) } : {}) }));
+  const setItem = (i: number, patch: any) => setItems((l) => l.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const pickProduct = async (i: number, code: string) => {
+    const p = (prods || []).find((x) => x.code === code);
+    if (!p) { setItem(i, { ...blankItem() }); return; }
+    const ns = narrowVariant(p.variants || [], { color: '', size: '', region: '' });
+    const m0 = (p.variants || []).find((x: any) => (x.color || '') === ns.color && (x.size || '') === ns.size && (x.region || '') === ns.region);
+    setItem(i, { product_code: code, ...ns, imei: '', imeis: [], price: String(m0 && (ns.color || ns.size || ns.region) ? m0.price : p.price) });
+    if (p.track_imei) { const r: any[] = await api('devices.available', { code }); setItem(i, { imeis: r.map((x) => x.imei) }); }
+  };
   useEffect(() => { u('first_date', v.freq === 'month' ? addMonths(v.date, 1) : addDays(v.date, periodDays(v.freq, Number(v.step_days)))); }, [v.date, v.freq, v.step_days]); // eslint-disable-line react-hooks/exhaustive-deps
-  const price = Number(v.price) || 0, down = Number(v.down) || 0, rate = Number(v.rate_pct) || 0, months = Math.max(1, Math.round(Number(v.months) || 1));
+  const price = r2(items.reduce((t, x) => t + (Number(x.price) || 0), 0)), down = Number(v.down) || 0, rate = Number(v.rate_pct) || 0, months = Math.max(1, Math.round(Number(v.months) || 1));
   const step = Number(v.step_days) || 1;
   const principal = Math.max(0, price - down), interest = interestAmount(principal, rate, v.interest_kind, v.freq, step, months), total = r2(principal + interest), monthly = r2(total / months);
   const dates = useMemo(() => (v.first_date ? buildDates(v.first_date, Math.min(months, 400), v.freq, step, '', '') : []), [v.first_date, months, v.freq, step]);
   const save = async () => {
     setBusy(true);
-    try { const r: any = await api('contracts.create', { ...v, copy_images_from: copyImg && oldC ? oldC.last_code : '' }); try { await im.current?.flush(r.code); } catch { (await import('@/lib/client')).toast('បង្កើតកិច្ចសន្យាហើយ ប៉ុន្តែរូបភាពមួយចំនួនបញ្ចូលមិនបាន', 'err'); } setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
+    try { const r: any = await api('contracts.create', { ...v, items: items.map(({ imeis, ...x }) => ({ ...x, price: Number(x.price) || 0 })), copy_images_from: copyImg && oldC ? oldC.last_code : '' }); try { await im.current?.flush(r.code); } catch { (await import('@/lib/client')).toast('បង្កើតកិច្ចសន្យាហើយ ប៉ុន្តែរូបភាពមួយចំនួនបញ្ចូលមិនបាន', 'err'); } setDone(r); } catch (e: any) { (await import('@/lib/client')).toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <div>
@@ -90,28 +86,45 @@ export default function NewContract() {
           <Field label="ឈ្មោះអ្នកធានា"><input className="inp" value={v.guarantor} onChange={(e) => u('guarantor', e.target.value)} /></Field>
           <Field label="ទូរស័ព្ទអ្នកធានា"><input className="inp" value={v.g_phone} onChange={(e) => u('g_phone', e.target.value)} /></Field>
           <div className="col-span-2 mt-1 font-head text-sm text-brand-dark">គ. ទំនិញ និងការទូទាត់</div>
-          <Field label="ទំនិញ" req className="col-span-2">
-            <select className="inp" value={v.product_code} onChange={(e) => u('product_code', e.target.value)}>
-              <option value="">— ជ្រើសទំនិញ —</option>
-              {(prods || []).map((p) => <option key={p.code} value={p.code}>{p.code} · {p.name} (ស្ដុក {num(p.stock)}) {money(p.price)}</option>)}
-            </select>
-          </Field>
-          {vs.length ? (
-            <div className="col-span-2">
-              <div className="mb-1 text-sm">ជម្រើសទំនិញ (ពណ៌ / ទំហំ / កូដប្រទេស) <span className="text-rose-500">*</span></div>
-              <VariantPicker variants={vs} value={{ color: v.color, size: v.size, region: v.region }} onChange={chooseVariant} />
-              <div className="mt-1 text-sm text-slate-500">💡 តម្លៃលក់ចេញស្វ័យប្រវត្តិតាមជម្រើសដែលជ្រើស</div>
+          <div className="col-span-2 space-y-2">
+            {items.map((it, i) => {
+              const p = (prods || []).find((x) => x.code === it.product_code);
+              const vs: any[] = p?.variants || [];
+              const taken = items.filter((_, k) => k !== i).map((x) => x.imei).filter(Boolean);
+              return (
+                <div key={i} className="rounded-lg border border-slate-200 bg-slate-50/60 p-2">
+                  <div className="mb-1 flex items-center justify-between text-sm font-medium text-brand-dark">ទំនិញទី {i + 1}{items.length > 1 ? <button type="button" className="text-rose-600" onClick={() => setItems((l) => l.filter((_, k) => k !== i))}>✕ ដកចេញ</button> : null}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="ទំនិញ" req className="col-span-2">
+                      <select className="inp" value={it.product_code} onChange={(e) => pickProduct(i, e.target.value)}>
+                        <option value="">— ជ្រើសទំនិញ —</option>
+                        {(prods || []).map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} (ស្ដុក {num(x.stock)}) {money(x.price)}</option>)}
+                      </select>
+                    </Field>
+                    {vs.length ? (
+                      <div className="col-span-2">
+                        <div className="mb-1 text-sm">ជម្រើស (ពណ៌ / ទំហំ / កូដប្រទេស) <span className="text-rose-500">*</span></div>
+                        <VariantPicker variants={vs} value={{ color: it.color, size: it.size, region: it.region }} onChange={(sel, m) => setItem(i, { ...sel, ...(m ? { price: String(m.price) } : {}) })} />
+                      </div>
+                    ) : null}
+                    <Field label="IMEI / Serial" req={!!p?.track_imei}>
+                      {p?.track_imei ? (
+                        <select className="inp" value={it.imei} onChange={(e) => setItem(i, { imei: e.target.value })}>
+                          <option value="">— ជ្រើស IMEI ក្នុងស្ដុក —</option>
+                          {it.imeis.filter((m: string) => !taken.includes(m)).map((m: string) => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      ) : <input className="inp" value={it.imei} onChange={(e) => setItem(i, { imei: e.target.value })} />}
+                    </Field>
+                    <Field label="តម្លៃលក់ ($)"><NumInput value={it.price} onChange={(x) => setItem(i, { price: x })} /></Field>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="flex items-center justify-between">
+              <button type="button" className="btn btn-light" onClick={() => setItems((l) => [...l, blankItem()])}>＋ បន្ថែមទំនិញមួយទៀត (អតិថិជនតែម្នាក់ ទិញច្រើនគ្រឿង)</button>
+              <div className="text-sm">តម្លៃលក់សរុប <b className="text-base">{money(price)}</b></div>
             </div>
-          ) : null}
-          <Field label="IMEI / Serial" req={!!prod?.track_imei} className="col-span-2">
-            {prod?.track_imei ? (
-              <select className="inp" value={v.imei} onChange={(e) => u('imei', e.target.value)}>
-                <option value="">— ជ្រើស IMEI ក្នុងស្ដុក —</option>
-                {imeis.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            ) : <input className="inp" value={v.imei} onChange={(e) => u('imei', e.target.value)} />}
-          </Field>
-          <Field label="តម្លៃលក់ ($)"><NumInput value={v.price} onChange={(x) => u('price', x)} /></Field>
+          </div>
           <Field label="ប្រាក់កក់ ($)"><NumInput value={v.down} onChange={(x) => u('down', x)} /></Field>
           <Field label={v.interest_kind === 'a' ? 'ការប្រាក់ ($)' : 'ការប្រាក់ (%)'}><NumInput value={v.rate_pct} onChange={(x) => u('rate_pct', x)} /></Field>
           <Field label="ប្រភេទការប្រាក់">

@@ -4,7 +4,7 @@ export const MODULES: { k: string; l: string }[] = [
   { k: 'parties', l: 'អតិថិជន / អ្នកផ្គត់ផ្គង់' }, { k: 'stock', l: 'ស្ដុក / មុខទំនិញ / IMEI' }, { k: 'debts', l: 'ជំពាក់ / ការបង់ប្រាក់' },
   { k: 'installment', l: 'បង់រំលោះ / តាមទារ' }, { k: 'repair', l: 'ជួសជុល' }, { k: 'finance', l: 'ចំណូល / ចំណាយ' },
   { k: 'reports', l: 'របាយការណ៍' }, { k: 'closing', l: 'បិទបញ្ជី' }, { k: 'staff', l: 'បុគ្គលិក' },
-  { k: 'settings', l: 'ការកំណត់ / បម្រុងទុក' }, { k: 'users', l: 'អ្នកប្រើ និងសិទ្ធិ' }, { k: 'delete', l: 'សិទ្ធិលុប' },
+  { k: 'settings', l: 'ការកំណត់ / បម្រុងទុក' }, { k: 'users', l: 'អ្នកប្រើ និងសិទ្ធិ' }, { k: 'edit', l: 'សិទ្ធិកែប្រែទិន្នន័យ' }, { k: 'delete', l: 'សិទ្ធិលុប' },
 ];
 export const ALL_PERMS = MODULES.map((m) => m.k);
 export const ROLES: { k: string; l: string }[] = [
@@ -16,8 +16,8 @@ export const DEFAULT_ROLE_PERMS: Record<string, string[]> = {
   admin: ALL_PERMS,
   manager: ALL_PERMS.filter((p) => p !== 'users'),
   seller: ['dashboard', 'sales', 'parties', 'debts', 'installment'],
-  technician: ['dashboard', 'repair'],
-  accountant: ['dashboard', 'buys', 'debts', 'finance', 'reports', 'closing'],
+  technician: ['dashboard', 'repair', 'edit'],
+  accountant: ['dashboard', 'buys', 'debts', 'finance', 'reports', 'closing', 'edit'],
 };
 
 const PATHS: [string, string][] = [
@@ -52,6 +52,35 @@ export function actionModules(action: string, arg?: any): string[] | null {
   for (const [re, m] of RULES) if (re.test(action)) return m;
   return ['users']; // unknown: admin only
 }
+// សកម្មភាពកែតម្លៃលុយ / ទិន្នន័យសំខាន់ — មានតែ Admin (អ្នកគ្រប់គ្រងប្រព័ន្ធ) ប៉ុណ្ណោះ
+export const ADMIN_ONLY = new Set([
+  'contracts.update', 'contracts.reschedule', 'contracts.payments.update', 'contracts.payments.delete',
+  'payments.update', 'payments.delete', 'data.reset', 'data.import', 'data.sample',
+]);
+// ការកែ (មិនមែនបង្កើតថ្មី): *.update ឬ *.save ដែលមាន id / code ហើយមិនមែន isNew
+export function needsEdit(action: string, arg?: any) {
+  if (action.startsWith('images.')) return false;
+  if (/\.update$/.test(action) || action === 'lists.rename') return true;
+  if (/\.save$/.test(action) && !/^(settings|roles|users|backup)\./.test(action)) return !arg?.isNew && !!(arg?.id || arg?.code);
+  return false;
+}
+// តារាងសង្ខេបសិទ្ធិតាមប្រភេទទិន្នន័យ (សម្រាប់បង្ហាញក្នុងទំព័រសិទ្ធិ)
+export const DATA_RULES: { l: string; m: string; edit: 'perm' | 'admin' | 'no'; del: 'perm' | 'admin' | 'no'; note?: string }[] = [
+  { l: 'វិក្កយបត្រលក់', m: 'sales', edit: 'no', del: 'perm', note: 'កែមិនបាន — លុបរួចបង្កើតថ្មី' },
+  { l: 'វិក្កយបត្រទិញចូល', m: 'buys', edit: 'no', del: 'perm', note: 'លុបមិនបានបើ IMEI លក់ហើយ' },
+  { l: 'ប្រវត្តិទូទាត់វិក្កយបត្រ', m: 'debts', edit: 'admin', del: 'admin' },
+  { l: 'មុខទំនិញ', m: 'stock', edit: 'perm', del: 'perm', note: 'លុបមិនបានបើមានប្រតិបត្តិការ' },
+  { l: 'ដកស្ដុកចេញ', m: 'stock', edit: 'no', del: 'perm', note: 'កំណត់ត្រាបង់រំលោះ លុបតាមកិច្ចសន្យា' },
+  { l: 'អតិថិជន / អ្នកផ្គត់ផ្គង់', m: 'parties', edit: 'perm', del: 'perm' },
+  { l: 'កិច្ចសន្យាបង់រំលោះ (ព័ត៌មាន/លក្ខខណ្ឌ)', m: 'installment', edit: 'admin', del: 'perm', note: 'កែលក្ខខណ្ឌ គិតលុយថ្មីចាប់ពីពេលកែ' },
+  { l: 'ប្រវត្តិទទួលប្រាក់បង់រំលោះ', m: 'installment', edit: 'admin', del: 'admin', note: 'ប្រាក់ត្រូវគិតឡើងវិញក្នុងតារាង' },
+  { l: 'ការជួសជុល', m: 'repair', edit: 'perm', del: 'perm' },
+  { l: 'ចំណូល / ចំណាយ (ដៃ)', m: 'finance', edit: 'perm', del: 'perm', note: 'កំណត់ត្រាស្វ័យប្រវត្តិ កែ/លុបមិនបាន' },
+  { l: 'បុគ្គលិក', m: 'staff', edit: 'perm', del: 'perm' },
+  { l: 'អ្នកប្រើ / សិទ្ធិ', m: 'users', edit: 'perm', del: 'perm', note: 'គណនី Admin កែបានតែ Admin' },
+  { l: 'កំណត់ / បញ្ជីជម្រើស', m: 'settings', edit: 'perm', del: 'perm' },
+  { l: 'លុបទិន្នន័យគម្រូ / Reset / Import', m: 'settings', edit: 'admin', del: 'admin' },
+];
 export function needsDelete(action: string) {
   if (action.startsWith('images.')) return false;
   return /\.delete$/.test(action) || /^data\.(reset|import|sample)$/.test(action);

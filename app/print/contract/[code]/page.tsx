@@ -42,7 +42,8 @@ export default function PrintContract({ params }: { params: { code: string } }) 
         <p><B>ខ. ភាគីអ្នកទិញ៖</B> ឈ្មោះ <B>{c.customer}</B> · អត្តសញ្ញាណប័ណ្ណលេខ {c.id_no || '........'} · ទូរស័ព្ទ {c.phone} · អាសយដ្ឋាន {c.address || '........'}</p>
         <p><B>គ. អ្នកធានា៖</B> ឈ្មោះ {c.guarantor || '........'} · ទូរស័ព្ទ {c.g_phone || '........'}</p>
         <p className="mt-2 text-sm font-bold">ភាគីទាំងពីរបានព្រមព្រៀងគ្នាតាមប្រការដូចខាងក្រោម៖</p>
-        <p><B>ប្រការ ១៖</B> អ្នកលក់យល់ព្រមលក់ <B>{c.product_name}</B>{c.imei ? ` (IMEI/Serial៖ ${c.imei})` : ''} ក្នុងតម្លៃ <B>{money(c.price)}</B> ឲ្យអ្នកទិញតាមរបៀបបង់រំលោះ។</p>
+        <p><B>ប្រការ ១៖</B> អ្នកលក់យល់ព្រមលក់ {(c.items || []).length > 1 ? <>ទំនិញចំនួន <B>{c.items.length}</B> គ្រឿង ដូចតទៅ៖</> : <><B>{c.product_name}</B>{c.imei ? ` (IMEI/Serial៖ ${c.imei})` : ''}</>} ក្នុងតម្លៃ <B>{money(c.price)}</B> ឲ្យអ្នកទិញតាមរបៀបបង់រំលោះ។</p>
+        {(c.items || []).length > 1 ? <ol className="ml-8 list-decimal">{c.items.map((i: any) => <li key={i.id}>{i.variant ? `${i.product_name} (${i.variant})` : i.product_name}{i.imei ? ` · IMEI/Serial៖ ${i.imei}` : ''} · {money(i.price)}</li>)}</ol> : null}
         <p><B>ប្រការ ២៖</B> អ្នកទិញបានបង់ប្រាក់កក់ <B>{money(c.down)}</B> ហើយនៅសល់ប្រាក់ដើម <B>{money(c.price - c.down)}</B> បូកការប្រាក់ {c.rate_text} ដោយបង់{c.freq_label} ចំនួន {c.months} ដង។ សរុបត្រូវបង់ <B>{money(c.total)}</B>។</p>
         <p><B>ប្រការ ៣៖</B> អ្នកទិញយល់ព្រមបង់ម្ដងៗចំនួន <B>{money(c.monthly)}</B> ចំនួន {c.months} ដង ចាប់ពីថ្ងៃទី {fdKh(c.first_date)} តាមតារាងបង់ប្រាក់ភ្ជាប់។</p>
         <p><B>ប្រការ ៤៖</B> ករណីបង់យឺតជាង {grace} ថ្ងៃ អ្នកទិញយល់ព្រមបង់ប្រាក់ពិន័យ {pen}% នៃទឹកប្រាក់ត្រូវបង់ក្នុងខែនោះ។</p>

@@ -183,6 +183,19 @@ export const invoices = {
   'buys.create': (a: any) => createInvoice('buy', a),
   'invoice.delete': (a: { inv_no: string }) => deleteInvoice(a.inv_no),
   'invoice.pay': (a: any) => addPayment(a),
+  // កែការទូទាត់វិក្កយបត្រ (Admin): មិនឲ្យសរុបបានបង់លើសសរុបវិក្កយបត្រ
+  'payments.update': async (a: { id: number; amount: number; amount_khr?: number; date?: string; method?: string; note?: string }) => tx(async (c) => {
+    const p = (await c.query(`SELECT * FROM payments WHERE id=$1 FOR UPDATE`, [a.id])).rows[0];
+    if (!p) throw new Error('រកមិនឃើញកំណត់ត្រា');
+    const amt = Math.max(0, Number(a.amount) || 0), khr = Math.max(0, Number(a.amount_khr ?? p.amount_khr) || 0);
+    if (amt + khr <= 0) throw new Error('សូមបញ្ចូលចំនួនទឹកប្រាក់');
+    await c.query(`UPDATE payments SET amount=$2,amount_khr=$3,date=COALESCE($4::date,date),method=$5,note=$6 WHERE id=$1`,
+      [a.id, amt, khr, a.date || null, a.method ?? p.method, a.note ?? p.note]);
+    const inv = (await c.query(`SELECT * FROM (${INV_SUM}) x WHERE inv_no=$1`, [p.inv_no])).rows[0];
+    const s = shape(inv);
+    if (s.paid > s.total + 0.01) throw new Error(`ចំនួនបានបង់លើសសរុបវិក្កយបត្រ (${s.total.toFixed(2)})`);
+    return true;
+  }),
   'payments.delete': async (a: { id: number }) => { await q(`DELETE FROM payments WHERE id=$1`, [a.id]); return true; },
   'payments.list': async (a: any = {}) => {
     const [f, t] = periodRange(a.period || 'all', a.from, a.to);

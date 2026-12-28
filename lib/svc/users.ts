@@ -37,9 +37,11 @@ const _svc = {
     if (!/^[a-z0-9._-]{3,30}$/.test(un)) throw new Error('ឈ្មោះអ្នកប្រើ: អក្សរអង់គ្លេស/លេខ ៣-៣០ តួ (a-z 0-9 . _ -)');
     if (!ROLES.some((r) => r.k === a.role)) throw new Error('តួនាទីមិនត្រឹមត្រូវ');
     const active = a.active !== false;
+    if (me && me.role !== 'admin' && a.role === 'admin') throw new Error('មានតែ Admin ទេដែលអាចបង្កើត ឬកំណត់គណនី Admin');
     if (a.id) {
       const old = await q1(`SELECT * FROM users WHERE id=$1`, [a.id]);
       if (!old) throw new Error('រកមិនឃើញអ្នកប្រើ');
+      if (me && me.role !== 'admin' && old.role === 'admin') throw new Error('មានតែ Admin ទេដែលអាចកែគណនី Admin');
       if (old.role === 'admin' && (a.role !== 'admin' || !active)) {
         const n = await q1(`SELECT count(*)::int n FROM users WHERE role='admin' AND active AND id<>$1`, [a.id]);
         if (n.n === 0) throw new Error('ត្រូវមាន Admin យ៉ាងតិចម្នាក់ដែលកំពុងប្រើ');
@@ -59,6 +61,7 @@ const _svc = {
   'users.delete': async (a: { id: number }, me?: SessionUser) => {
     if (me && me.id === a.id) throw new Error('មិនអាចលុបគណនីខ្លួនឯងបានទេ');
     const u = await q1(`SELECT * FROM users WHERE id=$1`, [a.id]);
+    if (u?.role === 'admin' && me && me.role !== 'admin') throw new Error('មានតែ Admin ទេដែលអាចលុបគណនី Admin');
     if (u?.role === 'admin') {
       const n = await q1(`SELECT count(*)::int n FROM users WHERE role='admin' AND active AND id<>$1`, [a.id]);
       if (n.n === 0) throw new Error('មិនអាចលុប Admin ចុងក្រោយបានទេ');
@@ -71,7 +74,7 @@ const _svc = {
     if (a.role === 'admin' || !DEFAULT_ROLE_PERMS[a.role]) throw new Error('មិនអាចកែតួនាទីនេះបានទេ');
     const all = await rolePerms();
     all[a.role] = (a.perms || []).filter((p) => ALL_PERMS.includes(p));
-    await q(`INSERT INTO settings(key,value) VALUES('role_perms',$1) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(all)]);
+    await q(`INSERT INTO settings(key,value) VALUES('role_perms',$1) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify({ ...all, _v: ['2'] })]);
     return true;
   },
 };

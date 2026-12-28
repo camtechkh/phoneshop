@@ -27,7 +27,16 @@ export async function rolePerms(): Promise<Record<string, string[]>> {
   let saved: Record<string, string[]> = {};
   try { saved = r ? JSON.parse(r.value) : {}; } catch { /* */ }
   const out: Record<string, string[]> = {};
-  for (const k of Object.keys(DEFAULT_ROLE_PERMS)) out[k] = Array.isArray(saved[k]) ? saved[k].filter((p) => ALL_PERMS.includes(p)) : DEFAULT_ROLE_PERMS[k];
+  // ផ្លាស់ប្ដូរសិទ្ធិ v2: មុននេះអ្នកដែលមានសិទ្ធិលុប អាចកែបាន → ផ្ដល់សិទ្ធិកែ ម្ដង ហើយចាំជារៀងរហូត
+  const migrate = r && !(saved as any)._v;
+  for (const k of Object.keys(DEFAULT_ROLE_PERMS)) {
+    let p = Array.isArray(saved[k]) ? saved[k].filter((x) => ALL_PERMS.includes(x)) : DEFAULT_ROLE_PERMS[k];
+    if (migrate && Array.isArray(saved[k]) && p.includes('delete') && !p.includes('edit')) p = [...p, 'edit'];
+    out[k] = p;
+  }
+  if (migrate) {
+    await q(`UPDATE settings SET value=$1 WHERE key='role_perms'`, [JSON.stringify({ ...out, _v: ['2'] })]).catch(() => {});
+  }
   out.admin = ALL_PERMS;
   rpCache = { t: Date.now(), v: out };
   return out;

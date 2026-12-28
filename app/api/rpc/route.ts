@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { REGISTRY } from '@/lib/rpc';
 import { currentUser } from '@/lib/auth';
-import { actionModules, can, needsDelete } from '@/lib/perm';
+import { ADMIN_ONLY, actionModules, can, needsDelete, needsEdit } from '@/lib/perm';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -19,6 +19,8 @@ export async function POST(req: Request) {
       if (action === 'auth.me') return NextResponse.json({ data: user });
       if (!user) return NextResponse.json({ error: 'សូមចូលប្រើជាមុន', code: 401 }, { status: 401 });
       if (!can(user.perms, actionModules(action, arg))) return NextResponse.json({ error: 'អ្នកគ្មានសិទ្ធិធ្វើសកម្មភាពនេះទេ', code: 403 }, { status: 403 });
+      if (ADMIN_ONLY.has(action) && user.role !== 'admin') return NextResponse.json({ error: 'មានតែ Admin ទេដែលអាចធ្វើសកម្មភាពនេះ', code: 403 }, { status: 403 });
+      if (needsEdit(action, arg) && !user.perms.includes('edit')) return NextResponse.json({ error: 'អ្នកគ្មានសិទ្ធិកែប្រែទិន្នន័យទេ', code: 403 }, { status: 403 });
       if (needsDelete(action) && !user.perms.includes('delete')) return NextResponse.json({ error: 'អ្នកគ្មានសិទ្ធិលុបទេ', code: 403 }, { status: 403 });
     }
     const out = await fn(arg ?? {}, user || undefined);

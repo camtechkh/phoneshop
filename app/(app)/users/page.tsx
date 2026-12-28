@@ -4,13 +4,13 @@ import { act, api, bulkDelete, useData } from '@/lib/client';
 import { Badge, Confirm, Field, Modal, PageHead, Select } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { useSettings } from '@/components/Shell';
-import { MODULES, ROLES, roleLabel } from '@/lib/perm';
+import { DATA_RULES, MODULES, ROLES, roleLabel } from '@/lib/perm';
 
 const blank = () => ({ id: 0, username: '', name: '', role: 'seller', active: true, password: '' });
 
 export default function Users() {
   const { me } = useSettings();
-  const [tab, setTab] = useState<'users' | 'roles'>('users');
+  const [tab, setTab] = useState<'users' | 'roles' | 'rules'>('users');
   const { data, reload, loading } = useData<any[]>('users.list', {});
   const { data: rp, reload: reloadRp } = useData<Record<string, string[]>>('roles.get', {});
   const [ed, setEd] = useState<any>(null);
@@ -28,7 +28,7 @@ export default function Users() {
         {tab === 'users' ? <button className="btn btn-green" onClick={() => { setShow(false); setEd(blank()); }}>＋ អ្នកប្រើថ្មី</button> : null}
       </PageHead>
       <div className="mb-3 flex gap-1.5">
-        {([['users', 'អ្នកប្រើ'], ['roles', 'សិទ្ធិតាមតួនាទី']] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-4 py-1.5 ${tab === k ? 'bg-brand text-white' : 'border bg-white hover:bg-slate-50'}`}>{l}</button>)}
+        {([['users', 'អ្នកប្រើ'], ['roles', 'សិទ្ធិតាមតួនាទី'], ['rules', 'ក្បួនកែ / លុបទិន្នន័យ']] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-4 py-1.5 ${tab === k ? 'bg-brand text-white' : 'border bg-white hover:bg-slate-50'}`}>{l}</button>)}
       </div>
       {tab === 'users' ? (
         <DataTable title="បញ្ជីអ្នកប្រើ" rows={data || []} loading={loading}
@@ -41,6 +41,28 @@ export default function Users() {
             { key: 'last_login', label: 'ចូលចុងក្រោយ', render: (r) => (r.last_login ? r.last_login.slice(0, 16) : '—'), text: (r) => (r.last_login || '').slice(0, 16) },
           ]}
           actions={(r) => <div className="flex gap-1"><button className="btn btn-blue !py-0.5" onClick={() => setEd({ ...r, password: '' })}>កែ / Reset</button>{r.id !== me?.id ? <button className="btn btn-red !py-0.5" onClick={() => setDel(r)}>លុប</button> : null}</div>} />
+      ) : tab === 'rules' ? (
+        <div className="card overflow-x-auto p-0">
+          <table className="w-full min-w-[640px]">
+            <thead><tr><th className="th">ទិន្នន័យ</th><th className="th !text-center">មើល / បន្ថែម</th><th className="th !text-center">កែ</th><th className="th !text-center">លុប</th><th className="th">កំណត់ចំណាំ</th></tr></thead>
+            <tbody>
+              {DATA_RULES.map((r, i) => {
+                const lab = (k: string) => (k === 'perm' ? null : k === 'admin' ? 'Admin ប៉ុណ្ណោះ' : 'មិនអាច');
+                const m = MODULES.find((x) => x.k === r.m)?.l;
+                return (
+                  <tr key={r.l} className={i % 2 ? 'bg-slate-50/60' : ''}>
+                    <td className="td font-medium">{r.l}</td>
+                    <td className="td text-center text-xs">សិទ្ធិ «{m}»</td>
+                    <td className="td text-center text-xs">{lab(r.edit) ? <span className={r.edit === 'admin' ? 'text-amber-700' : 'text-slate-400'}>{lab(r.edit)}</span> : 'សិទ្ធិ «កែប្រែ»'}</td>
+                    <td className="td text-center text-xs">{lab(r.del) ? <span className={r.del === 'admin' ? 'text-amber-700' : 'text-slate-400'}>{lab(r.del)}</span> : 'សិទ្ធិ «លុប»'}</td>
+                    <td className="td text-sm text-slate-500">{r.note}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="border-t p-3 text-sm text-slate-500">តួនាទីណាដែលមានសិទ្ធិ «កែប្រែ» / «លុប» ត្រូវបានកំណត់ក្នុងផ្ទាំង «សិទ្ធិតាមតួនាទី»។ «Admin ប៉ុណ្ណោះ» = មិនអាចផ្ដល់ឲ្យតួនាទីផ្សេងបាន។</div>
+        </div>
       ) : (
         <div className="card overflow-x-auto p-0">
           <table className="w-full min-w-[640px]">

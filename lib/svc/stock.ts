@@ -168,5 +168,9 @@ export const stock = {
       [a.date || todayStr(), a.type || 'ផ្សេងៗ', a.ref || '', p.code, p.name, qty, p.cost, a.price !== undefined && a.price !== '' ? Number(a.price) : p.price, a.staff || '', a.note || '']);
     return true;
   },
-  'stockout.delete': async (a: { id: number }) => { await q(`DELETE FROM stock_out WHERE id=$1`, [a.id]); return true; },
+  'stockout.delete': async (a: { id: number }) => {
+    const r = await q1(`SELECT type FROM stock_out WHERE id=$1`, [a.id]);
+    if (r?.type === 'បង់រំលោះ') throw new Error('កំណត់ត្រានេះមកពីកិច្ចសន្យាបង់រំលោះ — សូមលុបតាមកិច្ចសន្យា');
+    await q(`DELETE FROM stock_out WHERE id=$1`, [a.id]); return true;
+  },
 };

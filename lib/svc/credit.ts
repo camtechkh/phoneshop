@@ -40,6 +40,31 @@ export async function listContracts(a: any = {}) {
   return out;
 }
 
+// កំណត់ត្រាប្រាក់ចូល (income) ត្រូវតែស្មើប្រាក់ដែលបានបង់ក្នុងតារាង ទើបអាចកែប្រវត្តិបាន
+async function assertLedger(c: any, code: string) {
+  const a = (await c.query(`SELECT COALESCE(SUM(amount),0) v FROM income WHERE source='inst' AND ref=$1 AND description NOT LIKE '%(ប្រាក់កក់)'`, [code])).rows[0];
+  const b = (await c.query(`SELECT COALESCE(SUM(paid),0) v FROM schedule WHERE contract=$1`, [code])).rows[0];
+  if (Math.abs(Number(a.v) - Number(b.v)) > 0.011) throw new Error('កំណត់ត្រាប្រាក់ចូល មិនត្រូវនឹងតារាងបង់ (ទិន្នន័យចាស់) — មិនអាចកែប្រវត្តិបានទេ');
+}
+// ចែកប្រាក់ទទួលទាំងអស់ទៅតារាងបង់ឡើងវិញ តាមលំដាប់កាលបរិច្ឆេទ
+async function reapply(c: any, code: string) {
+  const rows = (await c.query(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no FOR UPDATE`, [code])).rows;
+  const pays = (await c.query(`SELECT amount::float AS amount, date::text AS date FROM income WHERE source='inst' AND ref=$1 AND description NOT LIKE '%(ប្រាក់កក់)' ORDER BY date, id`, [code])).rows;
+  const paid = new Map<number, { p: number; d: string | null }>();
+  for (const x of rows) paid.set(x.id, { p: 0, d: null });
+  for (const pay of pays) {
+    let left = r2(pay.amount);
+    for (const x of rows) {
+      const st = paid.get(x.id)!;
+      const take = Math.min(left, r2(Number(x.amount) - st.p));
+      if (take > 0.005) { st.p = r2(st.p + take); st.d = pay.date; left = r2(left - take); }
+      if (left <= 0.005) break;
+    }
+    if (left > 0.005) throw new Error(`ប្រាក់ទទួលលើសនៅខ្វះសរុប (លើស $${left.toFixed(2)})`);
+  }
+  for (const x of rows) { const st = paid.get(x.id)!; await c.query(`UPDATE schedule SET paid=$2, paid_date=$3 WHERE id=$1`, [x.id, st.p, st.d]); }
+}
+
 export const credit = {
   'contracts.list': listContracts,
   'contracts.get': async (a: { code: string }) => {
@@ -49,52 +74,77 @@ export const credit = {
     const sch = await q(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no`, [a.code]);
     const s = await q1(`SELECT key,value FROM settings WHERE key='grace_days'`);
     const p = await q1(`SELECT value FROM settings WHERE key='penalty_pct'`);
+    const items = await q(`SELECT * FROM contract_items WHERE contract=$1 ORDER BY no`, [a.code]);
     return {
-      ...ctShape(r),
+      ...ctShape(r), items,
       grace_days: Number(s?.value ?? 3), penalty_pct: Number(p?.value ?? 5),
       schedule: sch.map((x) => ({ ...x, left: r2(x.amount - x.paid), status: schedStatus(x.due, x.amount, x.paid, today), late_days: x.amount - x.paid > 0.005 && x.due < today ? diffDays(today, x.due) : 0 })),
     };
   },
   'contracts.create': async (a: any) => {
     const customer = String(a.customer || '').trim();
-    if (!customer || !String(a.phone || '').trim() || !a.product_code) throw new Error('សូមបំពេញ ឈ្មោះ ទូរស័ព្ទ និងទំនិញ');
+    if (!customer || !String(a.phone || '').trim() || (!a.product_code && !(Array.isArray(a.items) && a.items.length))) throw new Error('សូមបំពេញ ឈ្មោះ ទូរស័ព្ទ និងទំនិញ');
     const months = Math.round(Number(a.months));
     const freq = FREQS.some((f) => f.k === a.freq) ? String(a.freq) : 'month';
     const step = freq === 'custom' ? Math.round(Number(a.step_days)) : periodDays(freq, 0);
     if (freq === 'custom' && !(step >= 1 && step <= 365)) throw new Error('ចំនួនថ្ងៃក្នុងមួយដងត្រូវនៅចន្លោះ 1 ដល់ 365');
     const ik = ['d', 'w', 'm', 't', 'a'].includes(a.interest_kind) ? String(a.interest_kind) : 'm';
     if (!(months >= 1 && months <= (freq === 'month' ? 60 : 400))) throw new Error(`ចំនួនដងត្រូវនៅចន្លោះ 1 ដល់ ${freq === 'month' ? 60 : 400}`);
-    const price = Number(a.price), down = Number(a.down) || 0, rate = Number(a.rate_pct) || 0;
-    if (!(price > 0) || down < 0 || down >= price) throw new Error('ប្រាក់កក់ត្រូវតិចជាងតម្លៃលក់');
+    const down = Number(a.down) || 0, rate = Number(a.rate_pct) || 0;
+    // ទំនិញច្រើនគ្រឿង: a.items = [{product_code,color,size,region,imei,price}] (ឬទំនិញតែមួយតាមវិធីចាស់)
+    const rawItems: any[] = Array.isArray(a.items) && a.items.length ? a.items
+      : [{ product_code: a.product_code, color: a.color, size: a.size, region: a.region, imei: a.imei, price: a.price }];
+    if (rawItems.length > 20) throw new Error('ទំនិញច្រើនពេក (អតិបរមា ២០)');
+    const items: { prod: any; vlabel: string; imei: string; price: number }[] = [];
+    const need = new Map<string, number>();
+    for (const it of rawItems) {
+      if (!it.product_code) throw new Error('សូមជ្រើសទំនិញគ្រប់ជួរ');
+      const prod = (await productsWithStock('WHERE p.code=$1', [it.product_code]))[0];
+      if (!prod) throw new Error('រកមិនឃើញទំនិញ');
+      const vr = it.color || it.size || it.region ? findVariant(prod.variants, it.color, it.size, it.region) : undefined;
+      if ((it.color || it.size || it.region) && !vr) throw new Error(`«${prod.name}» មិនមានជម្រើសនេះទេ`);
+      if (!vr && (prod.variants || []).length) throw new Error(`«${prod.name}»: សូមជ្រើសជម្រើស (ពណ៌ / ទំហំ / កូដប្រទេស)`);
+      const imei = String(it.imei || '').trim();
+      if (prod.track_imei && !imei) throw new Error(`«${prod.name}» ត្រូវមាន IMEI / Serial`);
+      const ip = Number(it.price);
+      if (!(ip > 0)) throw new Error(`«${prod.name}»: សូមបញ្ចូលតម្លៃ`);
+      items.push({ prod, vlabel: vr ? variantLabel(vr) : '', imei, price: ip });
+      need.set(prod.code, (need.get(prod.code) || 0) + 1);
+    }
+    const imeiList = items.map((i) => i.imei).filter(Boolean);
+    if (new Set(imeiList).size !== imeiList.length) throw new Error('IMEI / Serial ស្ទួនក្នុងកិច្ចសន្យាតែមួយ');
+    const price = r2(items.reduce((t, i) => t + i.price, 0));
+    if (!(price > 0) || down < 0 || down >= price) throw new Error('ប្រាក់កក់ត្រូវតិចជាងតម្លៃលក់សរុប');
     if (rate < 0 || (ik !== 'a' && rate > 100) || (ik === 'a' && rate >= price)) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
-    const prod = (await productsWithStock('WHERE p.code=$1', [a.product_code]))[0];
-    if (!prod) throw new Error('រកមិនឃើញទំនិញ');
-    const vr = a.color || a.size || a.region ? findVariant(prod.variants, a.color, a.size, a.region) : undefined;
-    if ((a.color || a.size) && !vr) throw new Error('មិនមានជម្រើសពណ៌ / ទំហំនេះសម្រាប់ទំនិញនេះ');
-    if (!vr && (prod.variants || []).length) throw new Error('សូមជ្រើសជម្រើស (ពណ៌ / ទំហំ / កូដប្រទេស)');
-    const vlabel = vr ? variantLabel(vr) : '';
-    const imei = String(a.imei || '').trim();
-    if (prod.track_imei && !imei) throw new Error('ទំនិញនេះត្រូវមាន IMEI / Serial');
+    for (const [code, n] of Array.from(need.entries())) {
+      const pr = items.find((i) => i.prod.code === code)!.prod;
+      if (!pr.track_imei && pr.stock < n && !a.force) throw new Error(`ស្ដុក «${pr.name}» មិនគ្រប់ (មាន ${pr.stock} ត្រូវការ ${n})`);
+    }
+    const prod = items[0].prod;
+    const vlabel = items.length === 1 ? items[0].vlabel : '';
+    const imei = imeiList.join(', ');
+    const names = items.map((i) => (i.vlabel ? `${i.prod.name} (${i.vlabel})` : i.prod.name));
+    const product_name = items.length === 1 ? names[0] : names.join(' + ');
     const date = a.date || todayStr();
     const first = a.first_date || (freq === 'month' ? addMonths(date, 1) : addDays(date, periodDays(freq, step)));
     const dates = buildDates(first, months, freq, step, '', '');
     return tx(async (c) => {
-      if (imei) {
-        if ((await c.query(`SELECT 1 FROM contracts WHERE imei=$1`, [imei])).rows[0]) throw new Error('IMEI / Serial នេះមានក្នុងកិច្ចសន្យាមួយផ្សេងរួចហើយ');
-        const d = (await c.query(`SELECT * FROM devices WHERE imei=$1 FOR UPDATE`, [imei])).rows[0];
-        if (prod.track_imei || d) {
-          if (!d) throw new Error('IMEI នេះមិនមានក្នុងស្ដុកទេ');
-          if (d.product_code !== prod.code) throw new Error('IMEI នេះមិនមែនជារបស់ទំនិញដែលបានជ្រើសទេ');
-          if (d.status !== 'stock') throw new Error('IMEI នេះត្រូវបានលក់រួចហើយ');
+      for (const it of items) {
+        if (!it.imei) continue;
+        if ((await c.query(`SELECT 1 FROM contract_items WHERE imei=$1`, [it.imei])).rows[0]) throw new Error(`IMEI / Serial ${it.imei} មានក្នុងកិច្ចសន្យាមួយផ្សេងរួចហើយ`);
+        const d = (await c.query(`SELECT * FROM devices WHERE imei=$1 FOR UPDATE`, [it.imei])).rows[0];
+        if (it.prod.track_imei || d) {
+          if (!d) throw new Error(`IMEI ${it.imei} មិនមានក្នុងស្ដុកទេ`);
+          if (d.product_code !== it.prod.code) throw new Error(`IMEI ${it.imei} មិនមែនជារបស់ទំនិញដែលបានជ្រើសទេ`);
+          if (d.status !== 'stock') throw new Error(`IMEI ${it.imei} ត្រូវបានលក់រួចហើយ`);
         }
       }
-      if (!prod.track_imei && prod.stock < 1 && !a.force) throw new Error('ស្ដុកទំនិញនេះអស់ហើយ');
       const code = await nextCode(c, 'CT', 'CT-', 4);
       const total = r2(price - down + interestAmount(price - down, rate, ik, freq, step, months));
       await c.query(
         `INSERT INTO contracts(code,date,customer,phone,id_no,address,guarantor,g_phone,product_code,product_name,imei,price,down,rate_pct,months,first_date,total,staff,note,freq,step_days,skip,interest_kind,variant)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
-        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, vlabel ? `${prod.name} (${vlabel})` : prod.name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '', freq, step, '', ik, vlabel]);
+        [code, date, customer, String(a.phone).trim(), a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', prod.code, product_name, imei, price, down, rate, months, first, total, a.staff || '', a.note || '', freq, step, '', ik, vlabel]);
       const mo = r2(total / months);
       let left = total;
       for (let i = 1; i <= months; i++) {
@@ -102,10 +152,16 @@ export const credit = {
         left = r2(left - amt);
         await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [code, i, dates[i - 1], amt]);
       }
-      if (imei && (await c.query(`SELECT 1 FROM devices WHERE imei=$1`, [imei])).rows[0])
-        await c.query(`UPDATE devices SET status='sold', contract=$2 WHERE imei=$1`, [imei, code]);
-      await c.query(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,'បង់រំលោះ',$2,$3,$4,1,$5,$6,$7,$8)`,
-        [date, code, prod.code, prod.name, prod.cost, price, a.staff || '', customer]);
+      let no = 0;
+      for (const it of items) {
+        no++;
+        await c.query(`INSERT INTO contract_items(contract,no,product_code,product_name,variant,imei,price) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+          [code, no, it.prod.code, it.prod.name, it.vlabel, it.imei, it.price]);
+        if (it.imei && (await c.query(`SELECT 1 FROM devices WHERE imei=$1`, [it.imei])).rows[0])
+          await c.query(`UPDATE devices SET status='sold', contract=$2 WHERE imei=$1`, [it.imei, code]);
+        await c.query(`INSERT INTO stock_out(date,type,ref,code,name,qty,cost,price,staff,note) VALUES($1,'បង់រំលោះ',$2,$3,$4,1,$5,$6,$7,$8)`,
+          [date, code, it.prod.code, it.prod.name, it.prod.cost, it.price, a.staff || '', customer]);
+      }
       await incomeRow(c, date, 'បង់រំលោះ', `${code} ${customer} (ប្រាក់កក់)`, down, 'inst', code);
       await c.query(`INSERT INTO customers(name,phone,address) VALUES($1,$2,$3) ON CONFLICT(name) DO NOTHING`, [customer, String(a.phone).trim(), a.address || '']);
       // ចម្លងរូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន ពីកិច្ចសន្យាចាស់
@@ -116,11 +172,109 @@ export const credit = {
       return { code, total, monthly: mo };
     });
   },
+  // កែព័ត៌មានអតិថិជន / កិច្ចសន្យា (Admin) — មិនប៉ះពាល់លុយ
   'contracts.update': async (a: any) => {
-    await q(`UPDATE contracts SET customer=$2,phone=$3,id_no=$4,address=$5,guarantor=$6,g_phone=$7,staff=$8,note=$9 WHERE code=$1`,
-      [a.code, a.customer, a.phone || '', a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', a.staff || '', a.note || '']);
-    return true;
+    const customer = String(a.customer || '').trim();
+    if (!customer) throw new Error('សូមបញ្ចូលឈ្មោះអតិថិជន');
+    return tx(async (c) => {
+      const old = (await c.query(`SELECT * FROM contracts WHERE code=$1 FOR UPDATE`, [a.code])).rows[0];
+      if (!old) throw new Error('រកមិនឃើញកិច្ចសន្យា');
+      await c.query(`UPDATE contracts SET customer=$2,phone=$3,id_no=$4,address=$5,guarantor=$6,g_phone=$7,staff=$8,note=$9,date=COALESCE($10::date,date) WHERE code=$1`,
+        [a.code, customer, a.phone || '', a.id_no || '', a.address || '', a.guarantor || '', a.g_phone || '', a.staff || '', a.note || '', a.date || null]);
+      if (old.customer !== customer) {
+        await c.query(`UPDATE income SET description=replace(description,$2,$3) WHERE source='inst' AND ref=$1`, [a.code, old.customer, customer]);
+        await c.query(`UPDATE stock_out SET note=$2 WHERE ref=$1 AND type='បង់រំលោះ'`, [a.code, customer]);
+      }
+      return true;
+    });
   },
+  // ប្រវត្តិទទួលប្រាក់បង់រំលោះ (រួមទាំងប្រាក់កក់)
+  'contracts.payments': async (a: { code: string }) =>
+    (await q(`SELECT id,date::text AS date,description,amount::float AS amount,method FROM income WHERE source='inst' AND ref=$1 ORDER BY date, id`, [a.code]))
+      .map((r) => ({ ...r, is_down: /\(ប្រាក់កក់\)$/.test(r.description) })),
+  'contracts.payments.update': async (a: { id: number; amount: number; date?: string; method?: string }) => tx(async (c) => {
+    const p = (await c.query(`SELECT * FROM income WHERE id=$1 AND source='inst' FOR UPDATE`, [a.id])).rows[0];
+    if (!p) throw new Error('រកមិនឃើញកំណត់ត្រា');
+    if (/\(ប្រាក់កក់\)$/.test(p.description)) throw new Error('ប្រាក់កក់ កែតាមប៊ូតុង «កែលក្ខខណ្ឌ» ក្នុងកិច្ចសន្យា');
+    const amt = r2(Number(a.amount));
+    if (!(amt > 0)) throw new Error('សូមបញ្ចូលចំនួនទឹកប្រាក់');
+    await assertLedger(c, p.ref);
+    await c.query(`UPDATE income SET amount=$2,date=COALESCE($3::date,date),method=$4 WHERE id=$1`, [a.id, amt, a.date || null, a.method ?? p.method]);
+    await reapply(c, p.ref);
+    return true;
+  }),
+  'contracts.payments.delete': async (a: { id: number }) => tx(async (c) => {
+    const p = (await c.query(`SELECT * FROM income WHERE id=$1 AND source='inst' FOR UPDATE`, [a.id])).rows[0];
+    if (!p) throw new Error('រកមិនឃើញកំណត់ត្រា');
+    if (/\(ប្រាក់កក់\)$/.test(p.description)) throw new Error('ប្រាក់កក់ កែតាមប៊ូតុង «កែលក្ខខណ្ឌ» ក្នុងកិច្ចសន្យា');
+    await assertLedger(c, p.ref);
+    await c.query(`DELETE FROM income WHERE id=$1`, [a.id]);
+    await reapply(c, p.ref);
+    return true;
+  }),
+  // កែលក្ខខណ្ឌ (Admin): ប្រាក់ដែលបានបង់ហើយរក្សាទុក · ប្រាក់នៅសល់ គិតឡើងវិញចាប់ពីពេលកែ
+  'contracts.reschedule': async (a: any) => tx(async (c) => {
+    const ct = (await c.query(`SELECT * FROM contracts WHERE code=$1 FOR UPDATE`, [a.code])).rows[0];
+    if (!ct) throw new Error('រកមិនឃើញកិច្ចសន្យា');
+    const items = (await c.query(`SELECT * FROM contract_items WHERE contract=$1 ORDER BY no FOR UPDATE`, [a.code])).rows;
+    // តម្លៃទំនិញនីមួយៗ
+    const newPrices = new Map<number, number>();
+    for (const it of (Array.isArray(a.items) ? a.items : [])) { const p = Number(it.price); if (!(p > 0)) throw new Error('តម្លៃទំនិញត្រូវធំជាង 0'); newPrices.set(Number(it.id), p); }
+    const price = r2(items.length ? items.reduce((t: number, i: any) => t + (newPrices.get(i.id) ?? Number(i.price)), 0) : Number(a.price ?? ct.price));
+    const down = Number(a.down ?? ct.down) || 0, rate = Number(a.rate_pct ?? ct.rate_pct) || 0;
+    const freq = FREQS.some((f) => f.k === (a.freq ?? ct.freq)) ? String(a.freq ?? ct.freq) : 'month';
+    const step = freq === 'custom' ? Math.round(Number(a.step_days ?? ct.step_days)) : periodDays(freq, 0);
+    if (freq === 'custom' && !(step >= 1 && step <= 365)) throw new Error('ចំនួនថ្ងៃក្នុងមួយដងត្រូវនៅចន្លោះ 1 ដល់ 365');
+    const ik = ['d', 'w', 'm', 't', 'a'].includes(a.interest_kind ?? ct.interest_kind) ? String(a.interest_kind ?? ct.interest_kind) : 'm';
+    const months = Math.round(Number(a.months ?? ct.months));
+    if (!(months >= 1 && months <= (freq === 'month' ? 60 : 400))) throw new Error('ចំនួនដងមិនត្រឹមត្រូវ');
+    if (!(price > 0) || down < 0 || down >= price) throw new Error('ប្រាក់កក់ត្រូវតិចជាងតម្លៃលក់');
+    if (rate < 0 || (ik !== 'a' && rate > 100) || (ik === 'a' && rate >= price)) throw new Error('ការប្រាក់មិនត្រឹមត្រូវ');
+    const rows = (await c.query(`SELECT * FROM schedule WHERE contract=$1 ORDER BY no FOR UPDATE`, [a.code])).rows;
+    const locked = rows.filter((x: any) => Number(x.paid) > 0.005);
+    const paidTotal = r2(locked.reduce((t: number, x: any) => t + Number(x.paid), 0));
+    const total = r2(price - down + interestAmount(price - down, rate, ik, freq, step, months));
+    const remain = r2(total - paidTotal);
+    if (remain < -0.005) throw new Error(`សរុបថ្មី ($${total.toFixed(2)}) តិចជាងប្រាក់ដែលបានបង់ ($${paidTotal.toFixed(2)})`);
+    const newCount = months - locked.length;
+    if (remain > 0.005 && newCount < 1) throw new Error(`ចំនួនដងត្រូវច្រើនជាង ${locked.length} (ដែលបានបង់ហើយ)`);
+    const firstUnpaid = rows.find((x: any) => Number(x.paid) <= 0.005);
+    const first = a.first_date || (firstUnpaid ? String(firstUnpaid.due).slice(0, 10) : todayStr());
+    // បិទជួរដែលបង់មួយផ្នែក ហើយលុបជួរមិនទាន់បង់ រួចបង្កើតជួរថ្មី
+    for (const x of locked) if (Number(x.amount) !== Number(x.paid)) await c.query(`UPDATE schedule SET amount=paid WHERE id=$1`, [x.id]);
+    await c.query(`DELETE FROM schedule WHERE contract=$1 AND paid<=0.005`, [a.code]);
+    if (remain > 0.005) {
+      const dates = buildDates(first, newCount, freq, step, '', '');
+      const each = r2(remain / newCount);
+      let left = remain;
+      for (let i = 1; i <= newCount; i++) {
+        const amt = i === newCount ? r2(left) : each;
+        left = r2(left - amt);
+        await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [a.code, locked.length + i, dates[i - 1], amt]);
+      }
+    }
+    // ទំនិញ និងតម្លៃ
+    let k = 0;
+    const outs = (await c.query(`SELECT id FROM stock_out WHERE ref=$1 AND type='បង់រំលោះ' ORDER BY id`, [a.code])).rows;
+    for (const it of items) {
+      const np = newPrices.get(it.id);
+      if (np !== undefined) {
+        await c.query(`UPDATE contract_items SET price=$2 WHERE id=$1`, [it.id, np]);
+        if (outs[k]) await c.query(`UPDATE stock_out SET price=$2 WHERE id=$1`, [outs[k].id, np]);
+      }
+      k++;
+    }
+    const note = `កែលក្ខខណ្ឌ ${todayStr()} (សរុប $${Number(ct.total).toFixed(2)} → $${total.toFixed(2)})`;
+    await c.query(`UPDATE contracts SET price=$2,down=$3,rate_pct=$4,interest_kind=$5,months=$6,freq=$7,step_days=$8,total=$9,
+      first_date=$10,note=CASE WHEN note='' THEN $11 ELSE note || ' · ' || $11 END WHERE code=$1`,
+      [a.code, price, down, rate, ik, months, freq, step, total, first, note]);
+    // ប្រាក់កក់ក្នុងចំណូល
+    const dep = (await c.query(`SELECT id FROM income WHERE source='inst' AND ref=$1 AND description LIKE '%(ប្រាក់កក់)'`, [a.code])).rows[0];
+    if (dep && down > 0) await c.query(`UPDATE income SET amount=$2 WHERE id=$1`, [dep.id, down]);
+    else if (dep) await c.query(`DELETE FROM income WHERE id=$1`, [dep.id]);
+    else if (down > 0) await incomeRow(c, String(ct.date).slice(0, 10), 'បង់រំលោះ', `${a.code} ${ct.customer} (ប្រាក់កក់)`, down, 'inst', a.code);
+    return { total, remain, paid: paidTotal };
+  }),
   // អតិថិជនចាស់: បញ្ជីអតិថិជនមានកិច្ចសន្យា (ទិន្នន័យចុងក្រោយ) សម្រាប់បំពេញស្វ័យប្រវត្តិ
   'contracts.customers': async () =>
     q(`SELECT DISTINCT ON (c.customer) c.customer AS name, c.phone, c.id_no, c.address, c.guarantor, c.g_phone, c.code AS last_code,

@@ -128,6 +128,20 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_code text NOT NULL DEFAULT '';
 ALTER TABLE invoice_lines ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
 ALTER TABLE contracts ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS contract_items(
+  id serial PRIMARY KEY,
+  contract text NOT NULL REFERENCES contracts(code) ON DELETE CASCADE,
+  no int NOT NULL DEFAULT 1,
+  product_code text NOT NULL DEFAULT '',
+  product_name text NOT NULL DEFAULT '',
+  variant text NOT NULL DEFAULT '',
+  imei text NOT NULL DEFAULT '',
+  price numeric NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS contract_items_ct ON contract_items(contract, no);
+INSERT INTO contract_items(contract,no,product_code,product_name,variant,imei,price)
+  SELECT c.code,1,c.product_code,c.product_name,c.variant,c.imei,c.price FROM contracts c
+  WHERE NOT EXISTS (SELECT 1 FROM contract_items i WHERE i.contract=c.code);
 CREATE INDEX IF NOT EXISTS schedule_ct ON schedule(contract, no);
 CREATE INDEX IF NOT EXISTS schedule_due ON schedule(due);
 CREATE TABLE IF NOT EXISTS repairs(
