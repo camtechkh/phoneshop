@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { api, printTable, useData } from '@/lib/client';
-import { Badge, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
+import { act, api, printTable, useData } from '@/lib/client';
+import { Badge, Confirm, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { ContractModal } from '@/components/ContractModal';
+import { useSettings } from '@/components/Shell';
 import { FREQS, fd, money, todayStr } from '@/lib/util';
 
 const CP = [{ v: 'duenow', l: 'ថ្ងៃនេះ + យឺត' }, { v: 'all', l: 'ទាំងអស់' }, { v: 'today', l: 'ថ្ងៃនេះ' }, { v: 'week', l: 'សប្ដាហ៍នេះ' }, { v: 'month', l: 'ខែនេះ' }, { v: 'late', l: 'យឺតហើយ' }, { v: 'range', l: 'ជ្រើសថ្ងៃ' }];
@@ -58,6 +59,9 @@ export default function Collect() {
   const { data: staff } = useData<any[]>('staff.list', {});
   const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined, freq: fq || undefined, staff: sf || undefined });
   const [open, setOpen] = useState('');
+  const [editCode, setEditCode] = useState('');
+  const [delC, setDelC] = useState<any>(null);
+  const { me, can } = useSettings();
   const rows = data || [];
   const late = rows.filter((r) => r.status === 'យឺត');
   const lbl = (CP.find((p) => p.v === f.period)?.l || '') + (sf ? ` · អ្នកលក់ ${sf}` : '');
@@ -80,6 +84,12 @@ export default function Collect() {
         <div className="w-40"><Select value={st} onChange={setSt} placeholder="ស្ថានភាពទាំងអស់" options={['យឺត', 'ដល់ថ្ងៃ', 'ជិតដល់', 'បង់ខ្វះ', 'មិនទាន់ដល់', 'បានបង់']} /></div>
       </FilterBar>
       <DataTable title="តារាងអតិថិជនបង់ប្រាក់" sub={`${lbl}${periodLabel(f, CP) ? ' · ' + periodLabel(f, CP) : ''}`} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)}
+        actions={(r) => (
+          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+            {me?.role === 'admin' ? <button className="btn btn-blue !py-0.5" onClick={() => setEditCode(r.contract)}>✏ កែ</button> : null}
+            {can('delete') ? <button className="btn btn-red !py-0.5" onClick={() => setDelC(r)}>🗑 លុប</button> : null}
+          </div>
+        )}
         rowClass={(r) => (r.status === 'យឺត' ? 'bg-rose-50' : r.status === 'ដល់ថ្ងៃ' ? 'bg-orange-50' : '')} cols={[
           { key: 'due', label: 'ថ្ងៃកំណត់', render: (r) => fd(r.due), text: (r) => fd(r.due) }, { key: 'customer', label: 'អតិថិជន' },
           { key: 'phone', label: 'ទូរស័ព្ទ', render: (r) => <a className="text-sky-700 underline" href={`tel:${r.phone}`} onClick={(e) => e.stopPropagation()}>{r.phone}</a>, text: (r) => r.phone },
@@ -91,6 +101,8 @@ export default function Collect() {
           { key: 'status', label: 'ស្ថានភាព', render: (r) => <Badge text={r.status} />, text: (r) => r.status },
         ]} />
       {open ? <ContractModal code={open} onClose={() => setOpen('')} onChange={reload} /> : null}
+      {editCode ? <ContractModal code={editCode} autoEdit onClose={() => setEditCode('')} onChange={reload} /> : null}
+      {delC ? <Confirm text={`លុបកិច្ចសន្យា ${delC.contract} (${delC.customer}) ទាំងមូល ? តារាងបង់ ប្រាក់ចូលពាក់ព័ន្ធ និងរូបភាព នឹងត្រូវលុបទាំងអស់ ហើយទំនិញត្រឡប់ចូលស្ដុកវិញ។`} onNo={() => setDelC(null)} onYes={async () => { await act(() => api('contracts.delete', { code: delC.contract }), 'បានលុបកិច្ចសន្យា'); setDelC(null); reload(); }} /> : null}
     </div>
   );
 }

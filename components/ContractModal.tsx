@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ImageManager from '@/components/ImageManager';
 import { VariantPicker } from '@/components/VariantPicker';
 import { act, api, useData } from '@/lib/client';
@@ -10,7 +10,7 @@ import { useSettings } from '@/components/Shell';
 import { narrowVariant } from '@/lib/util';
 import { FREQS, IKINDS, addDays, buildDates, fd, freqUnit, interestAmount, money, periodDays, r2, todayStr } from '@/lib/util';
 
-export function ContractModal({ code, onClose, onChange }: { code: string; onClose: () => void; onChange: () => void }) {
+export function ContractModal({ code, onClose, onChange, autoEdit }: { code: string; onClose: () => void; onChange: () => void; autoEdit?: boolean }) {
   const { data: c, reload } = useData<any>('contracts.get', { code });
   const { lists, me } = useSettings();
   const isAdmin = me?.role === 'admin';
@@ -22,6 +22,9 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
   const [pay, setPay] = useState<any>(null);
   const [off, setOff] = useState<any>(null);
   const [del, setDel] = useState(false);
+  const openRef = useRef<() => void>();
+  const doneAuto = useRef(false);
+  useEffect(() => { if (autoEdit && !doneAuto.current && c && pays && prods && openRef.current) { doneAuto.current = true; openRef.current(); } }, [autoEdit, c, pays, prods]);
   if (!c) return null;
   const refresh = () => { reload(); reloadPays(); onChange(); };
   const splitVar = (i: any) => { const parts = String(i.variant || '').split(' · '); const p = (prods || []).find((x) => x.code === i.product_code); const dims = ['color', 'size', 'region'].filter((k) => (p?.variants || []).some((v: any) => v[k])); const o: any = { color: '', size: '', region: '' }; dims.forEach((k, n) => { o[k] = parts[n] || ''; }); return o; };
@@ -32,6 +35,7 @@ export function ContractModal({ code, onClose, onChange }: { code: string; onClo
     pays: (pays || []).filter((p) => !p.is_down).map((p) => ({ id: p.id, amount: String(p.amount), date: String(p.date).slice(0, 10), method: p.method, delete: false })),
     terms: { down: String(c.down), rate_pct: String(c.rate_pct), interest_kind: c.interest_kind || 'm', freq: c.freq || 'month', step_days: String(c.step_days || 30), months: String(c.months), first_date: String(c.schedule.find((x: any) => !(x.paid > 0.005))?.due || todayStr()).slice(0, 10) },
   });
+  openRef.current = isAdmin ? openEdit : undefined;
   return (
     <Modal title={`កិច្ចសន្យា ${c.code}`} wide onClose={onClose} footer={
       <>
