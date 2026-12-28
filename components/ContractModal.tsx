@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import ImageManager from '@/components/ImageManager';
 import { VariantPicker } from '@/components/VariantPicker';
+import { AdjustRow } from '@/components/AdjustRow';
 import { act, api, useData } from '@/lib/client';
 import { Badge, Confirm, Field, FilterBar, Modal, NumInput, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
@@ -18,6 +19,7 @@ export function ContractModal({ code, onClose, onChange, autoEdit }: { code: str
   const { data: staff } = useData<any[]>('staff.list', {});
   const { data: prods } = useData<any[]>('products.list', {});
   const [ed, setEd] = useState<any>(null);
+  const [adj, setAdj] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [pay, setPay] = useState<any>(null);
   const [off, setOff] = useState<any>(null);
@@ -62,10 +64,10 @@ export function ContractModal({ code, onClose, onChange, autoEdit }: { code: str
       <div className="mb-3"><ImageManager type="contract" id={c.code} title="រូបអត្តសញ្ញាណប័ណ្ណ / រូបអតិថិជន" labels={['អត្តសញ្ញាណប័ណ្ណ (មុខ)', 'អត្តសញ្ញាណប័ណ្ណ (ក្រោយ)', 'រូបថតអតិថិជន', 'អ្នកធានា', 'ឯកសារផ្សេងៗ']} /></div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px]">
-          <thead><tr><th className="th">លើកទី</th><th className="th">ថ្ងៃកំណត់</th><th className="th !text-right">ត្រូវបង់</th><th className="th !text-right">បានបង់</th><th className="th">ថ្ងៃបង់</th><th className="th !text-right">យឺត(ថ្ងៃ)</th><th className="th">ស្ថានភាព</th></tr></thead>
+          <thead><tr><th className="th">លើកទី</th><th className="th">ថ្ងៃកំណត់</th><th className="th !text-right">ត្រូវបង់</th><th className="th !text-right">បានបង់</th><th className="th">ថ្ងៃបង់</th><th className="th !text-right">យឺត(ថ្ងៃ)</th><th className="th">ស្ថានភាព</th>{isAdmin ? <th className="th" /> : null}</tr></thead>
           <tbody>
             {c.schedule.map((s: any) => (
-              <tr key={s.id}><td className="td">{s.no}</td><td className="td">{fd(s.due)}</td><td className="td text-right">{money(s.amount)}</td><td className="td text-right">{s.paid ? money(s.paid) : ''}</td><td className="td">{fd(s.paid_date)}</td><td className="td text-right">{s.late_days || ''}</td><td className="td"><Badge text={s.status} /></td></tr>
+              <tr key={s.id}><td className="td">{s.no}</td><td className="td">{fd(s.due)}</td><td className="td text-right">{money(s.amount)}</td><td className="td text-right">{s.paid ? money(s.paid) : ''}</td><td className="td">{fd(s.paid_date)}</td><td className="td text-right">{s.late_days || ''}</td><td className="td"><Badge text={s.status} /></td>{isAdmin ? <td className="td"><button className="btn btn-blue !py-0.5" onClick={() => setAdj({ ...s, contract: c.code, customer: c.customer })}>✏ កែ</button></td> : null}</tr>
             ))}
           </tbody>
         </table>
@@ -216,6 +218,7 @@ export function ContractModal({ code, onClose, onChange, autoEdit }: { code: str
           </Modal>
         );
       })() : null}
+      {adj ? <AdjustRow row={adj} onClose={() => setAdj(null)} onDone={refresh} /> : null}
       {del ? <Confirm text={`លុបកិច្ចសន្យា ${code} ? (តារាងបង់ និងប្រាក់ចូលពាក់ព័ន្ធ នឹងត្រូវលុប ស្ដុកត្រឡប់វិញ)`} onNo={() => setDel(false)} onYes={async () => { if (await act(() => api('contracts.delete', { code }), 'បានលុប')) { onChange(); onClose(); } setDel(false); }} /> : null}
     </Modal>
   );

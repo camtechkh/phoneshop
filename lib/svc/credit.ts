@@ -363,6 +363,65 @@ export const credit = {
     return true;
   }),
   // កែលក្ខខណ្ឌ (Admin): ប្រាក់ដែលបានបង់ហើយរក្សាទុក · ប្រាក់នៅសល់ គិតឡើងវិញចាប់ពីពេលកែ
+  // កែប្រាក់ដែលបានប្រមូលក្នុងលើកណាមួយ (Admin): លើស ឬខ្វះ ត្រូវបន្តទៅលើកបន្ទាប់ — សរុបកិច្ចសន្យាមិនប្ដូរ
+  'schedule.adjust': async (a: { id: number; paid: number; date?: string; method?: string }) => tx(async (c) => {
+    const t = (await c.query(`SELECT * FROM schedule WHERE id=$1 FOR UPDATE`, [a.id])).rows[0];
+    if (!t) throw new Error('រកមិនឃើញលើកនេះ');
+    const code = t.contract;
+    const ct = (await c.query(`SELECT * FROM contracts WHERE code=$1 FOR UPDATE`, [code])).rows[0];
+    const X = r2(Number(a.paid));
+    if (!(X >= 0)) throw new Error('ចំនួនមិនត្រឹមត្រូវ');
+    await assertLedger(c, code);
+    const date = a.date || todayStr();
+    const a0 = r2(Number(t.amount)), p0 = r2(Number(t.paid));
+    const d = r2(X - p0);
+    // ១. ប្រាក់ចូល: បន្ថែម ឬកាត់បន្ថយ ឲ្យស្មើប្រាក់ដែលបានប្រមូលក្នុងលើកនេះ
+    if (d > 0.005) await incomeRow(c, date, 'បង់រំលោះ', `${code} ${ct.customer} (លើកទី ${t.no})`, d, 'inst', code, a.method || '');
+    else if (d < -0.005) {
+      let cut = -d;
+      const ins = (await c.query(`SELECT id,amount FROM income WHERE source='inst' AND ref=$1 AND description NOT LIKE '%(ប្រាក់កក់)' ORDER BY date DESC, id DESC FOR UPDATE`, [code])).rows;
+      for (const r of ins) {
+        if (cut <= 0.005) break;
+        const take = Math.min(cut, Number(r.amount));
+        if (take >= Number(r.amount) - 0.005) await c.query(`DELETE FROM income WHERE id=$1`, [r.id]);
+        else await c.query(`UPDATE income SET amount=amount-$2 WHERE id=$1`, [r.id, take]);
+        cut = r2(cut - take);
+      }
+    }
+    // ២. លើកនេះ: បិទតាមចំនួនដែលបានប្រមូល
+    await c.query(`UPDATE schedule SET amount=$2, paid=$2, paid_date=$3 WHERE id=$1`, [t.id, X, X > 0 ? date : null]);
+    // ៣. ផ្ទេរផ្នែកលើស/ខ្វះ ទៅលើកបន្ទាប់
+    let carry = r2(a0 - X); // >0 ខ្វះ → បន្ថែមលើកបន្ទាប់ · <0 លើស → ដកពីលើកបន្ទាប់
+    const next = (await c.query(`SELECT * FROM schedule WHERE contract=$1 AND no>$2 ORDER BY no FOR UPDATE`, [code, t.no])).rows;
+    if (carry > 0.005) {
+      if (next.length) await c.query(`UPDATE schedule SET amount=amount+$2 WHERE id=$1`, [next[0].id, carry]);
+      else {
+        const due = buildDates(String(t.due).slice(0, 10), 2, ct.freq || 'month', ct.step_days || 30, '', '')[1];
+        await c.query(`INSERT INTO schedule(contract,no,due,amount) VALUES($1,$2,$3,$4)`, [code, t.no + 1, due, carry]);
+      }
+    } else if (carry < -0.005) {
+      let ex = -carry;
+      for (const r of next) {
+        if (ex <= 0.005) break;
+        const room = r2(Number(r.amount) - Number(r.paid));
+        const cut = Math.min(ex, room);
+        if (cut > 0.005) {
+          const na = r2(Number(r.amount) - cut);
+          if (na <= 0.005 && Number(r.paid) <= 0.005) await c.query(`DELETE FROM schedule WHERE id=$1`, [r.id]);
+          else await c.query(`UPDATE schedule SET amount=$2 WHERE id=$1`, [r.id, na]);
+          ex = r2(ex - cut);
+        }
+      }
+      if (ex > 0.005) throw new Error(`ប្រាក់ប្រមូលលើសសរុបកិច្ចសន្យា (លើស $${ex.toFixed(2)})`);
+    }
+    if (X <= 0.005) await c.query(`DELETE FROM schedule WHERE id=$1`, [t.id]); // មិនបានប្រមូលអ្វីសោះ → ផ្ទេរទាំងស្រុងទៅលើកបន្ទាប់
+    // ៤. លេខលើក និងចំនួនដង ឲ្យត្រឹមត្រូវ
+    const all = (await c.query(`SELECT id FROM schedule WHERE contract=$1 ORDER BY no, id`, [code])).rows;
+    for (let i = 0; i < all.length; i++) await c.query(`UPDATE schedule SET no=$2 WHERE id=$1`, [all[i].id, i + 1]);
+    await c.query(`UPDATE contracts SET months=$2, note=CASE WHEN note='' THEN $3 ELSE note || ' · ' || $3 END WHERE code=$1`,
+      [code, all.length, `កែលើកទី ${t.no} ${todayStr()} ($${a0.toFixed(2)} → $${X.toFixed(2)})`]);
+    return { carry };
+  }),
   'contracts.edit': async (a: any) => tx((c) => editAll(c, a)),
   'contracts.reschedule': async (a: any) => tx(async (c) => { await applyItems(c, a); return applyTerms(c, a); }),
   // អតិថិជនចាស់: បញ្ជីអតិថិជនមានកិច្ចសន្យា (ទិន្នន័យចុងក្រោយ) សម្រាប់បំពេញស្វ័យប្រវត្តិ

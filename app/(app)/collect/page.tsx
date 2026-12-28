@@ -5,6 +5,7 @@ import { act, api, printTable, useData } from '@/lib/client';
 import { Badge, Confirm, FilterBar, PageHead, Select, Stat, periodLabel, useFilter } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { ContractModal } from '@/components/ContractModal';
+import { AdjustRow } from '@/components/AdjustRow';
 import { useSettings } from '@/components/Shell';
 import { FREQS, fd, money, todayStr } from '@/lib/util';
 
@@ -60,6 +61,7 @@ export default function Collect() {
   const { data, reload, loading } = useData<any[]>('collect.list', { period: f.period, from: f.from, to: f.to, q: f.q, status: st || undefined, freq: fq || undefined, staff: sf || undefined });
   const [open, setOpen] = useState('');
   const [editCode, setEditCode] = useState('');
+  const [adj, setAdj] = useState<any>(null);
   const [delC, setDelC] = useState<any>(null);
   const { me, can } = useSettings();
   const rows = data || [];
@@ -86,7 +88,8 @@ export default function Collect() {
       <DataTable title="តារាងអតិថិជនបង់ប្រាក់" sub={`${lbl}${periodLabel(f, CP) ? ' · ' + periodLabel(f, CP) : ''}`} rows={rows} loading={loading} landscape onRowClick={(r) => setOpen(r.contract)}
         actions={(r) => (
           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-            {me?.role === 'admin' ? <button className="btn btn-blue !py-0.5" onClick={() => setEditCode(r.contract)}>✏ កែ</button> : null}
+            {me?.role === 'admin' ? <button className="btn btn-blue !py-0.5" onClick={() => setAdj(r)}>✏ កែលើកនេះ</button> : null}
+            {me?.role === 'admin' ? <button className="btn btn-light !py-0.5" onClick={() => setEditCode(r.contract)}>កិច្ចសន្យា</button> : null}
             {can('delete') ? <button className="btn btn-red !py-0.5" onClick={() => setDelC(r)}>🗑 លុប</button> : null}
           </div>
         )}
@@ -101,6 +104,7 @@ export default function Collect() {
           { key: 'status', label: 'ស្ថានភាព', render: (r) => <Badge text={r.status} />, text: (r) => r.status },
         ]} />
       {open ? <ContractModal code={open} onClose={() => setOpen('')} onChange={reload} /> : null}
+      {adj ? <AdjustRow row={adj} onClose={() => setAdj(null)} onDone={reload} /> : null}
       {editCode ? <ContractModal code={editCode} autoEdit onClose={() => setEditCode('')} onChange={reload} /> : null}
       {delC ? <Confirm text={`លុបកិច្ចសន្យា ${delC.contract} (${delC.customer}) ទាំងមូល ? តារាងបង់ ប្រាក់ចូលពាក់ព័ន្ធ និងរូបភាព នឹងត្រូវលុបទាំងអស់ ហើយទំនិញត្រឡប់ចូលស្ដុកវិញ។`} onNo={() => setDelC(null)} onYes={async () => { await act(() => api('contracts.delete', { code: delC.contract }), 'បានលុបកិច្ចសន្យា'); setDelC(null); reload(); }} /> : null}
     </div>
